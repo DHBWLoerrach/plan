@@ -2,11 +2,13 @@
 
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { PasswordField } from "@/components/password-field";
 
 export function SignInForm() {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
 
   async function signIn(formData: FormData) {
@@ -20,8 +22,9 @@ export function SignInForm() {
       setError("Die Anmeldung war nicht erfolgreich. Prüfen Sie E-Mail-Adresse und Passwort.");
       return;
     }
-    // The day page is the entry page; an account without an area is sent on from there to the overview.
-    window.location.assign("/intern/heute");
+    // The day page is the entry page; an account without an area is sent on from there to the overview. The internal
+    // pages are rendered per request, so the client router fetches it with the session cookie just set.
+    router.push("/intern/heute");
   }
 
   return <form action={signIn} className="sign-in-form">
