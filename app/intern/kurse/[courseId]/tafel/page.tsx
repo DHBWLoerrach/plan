@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { CourseViewSwitch } from "@/components/course-view-switch";
 import { PlanningBoard } from "@/components/planning-board";
+import { SegmentedLinks } from "@/components/segmented-links";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
 import { berlinCalendarDay } from "@/lib/domain/calendar-day";
@@ -33,11 +33,12 @@ export default async function PlanningBoardPage({ params, searchParams }: PagePr
     <CourseViewSwitch courseId={course.id} current="board" />
     <nav className="comparison-switch" aria-label="Kurse auf der Tafel">
       <p className="comparison-switch__label">Darunter:</p>
-      <ul className="comparison-switch__options">
-        {comparisonScopes.map((entry) => <li key={entry.scope}>
-          <Link href={`/intern/kurse/${encodeURIComponent(course.id)}/tafel?vergleich=${entry.parameter}`} aria-current={entry.scope === scope ? "page" : undefined}>{entry.label}</Link>
-        </li>)}
-      </ul>
+      <SegmentedLinks className="comparison-switch__options" tone="neutral" size="compact"
+        options={comparisonScopes.map((entry) => ({
+          href: `/intern/kurse/${encodeURIComponent(course.id)}/tafel?vergleich=${entry.parameter}`,
+          label: entry.label,
+          current: entry.scope === scope,
+        }))} />
     </nav>
     <PlanningBoard course={course} parallels={comparison} phases={phases} events={events} today={berlinCalendarDay()} />
   </article></SiteShell>;

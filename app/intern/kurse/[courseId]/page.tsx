@@ -9,6 +9,7 @@ import { CoursePlanWorkspace } from "@/components/course-plan-editor";
 import { CoursePublicationControls } from "@/components/course-publication-controls";
 import { CourseViewSwitch } from "@/components/course-view-switch";
 import { PlanEventTable, PlanMatrix } from "@/components/plan-matrix";
+import { SegmentedLinks } from "@/components/segmented-links";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
 import { berlinCalendarDay } from "@/lib/domain/calendar-day";
@@ -35,11 +36,12 @@ function ComparisonSwitch({ courseId, scope, shown }: { courseId: string; scope:
   const current = comparisonScopes.find((entry) => entry.scope === scope)!;
   return <div className="comparison-switch">
     <p className="comparison-switch__label" id="comparison-label">Vergleich mit:</p>
-    <ul className="comparison-switch__options" aria-labelledby="comparison-label">
-      {comparisonScopes.map((entry) => <li key={entry.scope}>
-        <Link href={coursePath(courseId, entry.scope)} aria-current={entry.scope === scope ? "page" : undefined}>{entry.label}</Link>
-      </li>)}
-    </ul>
+    <SegmentedLinks className="comparison-switch__options" tone="neutral" size="compact" aria-labelledby="comparison-label"
+      options={comparisonScopes.map((entry) => ({
+        href: coursePath(courseId, entry.scope),
+        label: entry.label,
+        current: entry.scope === scope,
+      }))} />
     <p className="comparison-switch__hint">
       {current.description} {shown ? `Zurzeit ${shown === 1 ? "steht 1 Kurs" : `stehen ${shown} Kurse`} daneben.` : "Zurzeit steht kein weiterer Kurs daneben."}
     </p>

@@ -1,0 +1,122 @@
+:where(.root) {
+  --segment-active: var(--red);
+  --segment-min-height: 2.5rem;
+  --segment-padding: .45rem .85rem;
+  --segment-min-width: 0;
+  --segment-font-size: 1rem;
+}
+
+.root {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  border: 1px solid var(--field-border);
+  background: #fff;
+}
+
+:where(.root[data-tone="neutral"]) {
+  --segment-active: var(--ink);
+}
+
+:where(.root[data-size="compact"]) {
+  --segment-min-height: 2.25rem;
+  --segment-padding: .35rem .75rem;
+  --segment-font-size: .88rem;
+}
+
+:where(.root[data-size="tall"]) {
+  --segment-min-height: 2.75rem;
+  --segment-padding: 0 1rem;
+  --segment-min-width: 4rem;
+  border-width: 1.5px;
+}
+
+.indicator {
+  position: absolute;
+  z-index: -1;
+  background: var(--segment-active);
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  transition: left .15s ease, top .15s ease, width .15s ease, height .15s ease;
+}
+
+.indicator[data-activation-direction="none"] {
+  transition: none;
+}
+
+.indicator:not([data-visible]) {
+  display: none;
+}
+
+.linkEntry {
+  display: flex;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--segment-min-width);
+  min-height: var(--segment-min-height);
+  padding: var(--segment-padding);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--segment-font-size);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.item[data-checked],
+a.item[aria-current] {
+  color: #fff;
+}
+
+a.item[aria-current] {
+  background: var(--segment-active);
+}
+
+.item[data-unchecked]:not([data-disabled]):hover,
+a.item:not([aria-current]):hover {
+  background: var(--surface);
+}
+
+.item[data-disabled] {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* Until the indicator is measured in the browser it has no size, so the chosen item carries the fill itself. */
+.root:has(.indicator:not([data-visible])) .item[data-checked] {
+  background: var(--segment-active);
+}
+
+.item:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .indicator {
+    background: none;
+  }
+
+  /* Forced colors drop the indicator's fill, so the chosen item marks itself in the system's selection colors. */
+  .item[data-checked],
+  .root:has(.indicator:not([data-visible])) .item[data-checked],
+  a.item[aria-current] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    outline-color: CanvasText;
+  }
+}

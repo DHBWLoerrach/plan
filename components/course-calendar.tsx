@@ -1,6 +1,6 @@
 "use client";
 
-import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control";
+import { SegmentedControl, SegmentedControlItem } from "@/components/segmented-control";
 import { Fragment, type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 
 import { berlinCalendarDay, plusDays, plusMonths } from "@/lib/domain/calendar-day";
@@ -304,8 +304,7 @@ function CalendarControls({ anchor, view, onNavigate }: CalendarNavigation) {
   return <>
     <SegmentedControl className={styles.viewControls} aria-label="Kalenderansicht" value={view}
       onValueChange={(value) => { if (value) onNavigate(anchor, value as CourseCalendarView); }}>
-      <SegmentedControlIndicator className={styles.viewIndicator} />
-      {viewOptions.map((option) => <SegmentedControlItem key={option.view} className={styles.viewItem} value={option.view}>{option.label}</SegmentedControlItem>)}
+      {viewOptions.map((option) => <SegmentedControlItem key={option.view} value={option.view}>{option.label}</SegmentedControlItem>)}
     </SegmentedControl>
     <div className={styles.calendarHead}>
       <div>

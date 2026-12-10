@@ -3,20 +3,6 @@
 .toolbar h2 { margin: 0; }
 .intro { margin: 0; color: var(--gray-strong); }
 
-.zoom { position: relative; display: inline-flex; isolation: isolate; border: 1px solid var(--field-border); background: #fff; }
-.zoomIndicator {
-  position: absolute; z-index: -1; background: var(--ink);
-  top: var(--segmented-control-indicator-top); left: var(--segmented-control-indicator-left);
-  width: var(--segmented-control-indicator-width); height: var(--segmented-control-indicator-height);
-  transition: left .15s ease, width .15s ease;
-}
-.zoomIndicator[data-activation-direction="none"] { transition: none; }
-.zoomItem { min-height: 2.3rem; padding: .35rem .85rem; border: 0; background: none; color: var(--ink); font: inherit; font-size: .88rem; cursor: pointer; }
-.zoomItem[aria-checked="true"] { color: #fff; }
-/* Until the indicator is measured in the browser it has no size, so the chosen item carries the fill itself. */
-.zoom:has(.zoomIndicator:not([style*="--segmented-control-indicator-width"])) .zoomItem[aria-checked="true"] { background: var(--ink); }
-.zoomItem:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
-
 .viewport { position: relative; overflow-x: auto; border: 1px solid var(--line); background: #fff; }
 .viewport:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
 .canvas { position: relative; min-width: 100%; padding: 0 0 .75rem; }
@@ -123,9 +109,3 @@ button.phase:focus-visible { z-index: 5; outline: 3px solid #1a1a1a; outline-off
 .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .35); }
 .dialog { position: fixed; top: 50%; left: 50%; z-index: 20; width: min(36rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.25rem 1.5rem; transform: translate(-50%, -50%); border: 0; background: #fff; box-shadow: 0 10px 40px rgb(0 0 0 / .3); }
 .dialog h2 { margin-top: 0; }
-
-@media (forced-colors: active) {
-  /* Forced colors drop the indicator's fill, so the chosen item marks itself in the system's selection colors. Opting
-     out of forced colors keeps the fixed focus ring too, so it takes the system's text color. */
-  .zoomItem[aria-checked="true"], .zoom:has(.zoomIndicator:not([style*="--segmented-control-indicator-width"])) .zoomItem[aria-checked="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; outline-color: CanvasText; }
-}

@@ -3,7 +3,6 @@
 import { announce, createUndoStack, prepareAnnouncements, stackSpans } from "@ui-sdk/core";
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@ui-sdk/react/dialog";
 import { createParts } from "@ui-sdk/react/primitive";
-import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control";
 import { useShortcut } from "@ui-sdk/react/shortcuts";
 import { Slider, SliderControl, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
 import Link from "next/link";
@@ -11,6 +10,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type R
 
 import { eventSpans, type EventSpan } from "@/components/event-spans";
 import { laneEntries } from "@/components/lane-entries";
+import { SegmentedControl, SegmentedControlItem } from "@/components/segmented-control";
 import { isCalendarDay } from "@/lib/domain/calendar-day";
 import { formatCalendarDay, formatCalendarPeriod, formatCompactDuration, formatPeriodDuration } from "@/lib/domain/calendar-format";
 import { coursePath } from "@/lib/domain/course-comparison";
@@ -408,9 +408,8 @@ export function PlanningBoard({ course, parallels, phases, events, today }: {
   return <section ref={board} className={styles.boardSection} aria-labelledby="board-heading">
     <div className={styles.toolbar}>
       <h2 id="board-heading" className="eyebrow">Planungstafel (Prototyp)</h2>
-      <SegmentedControl className={styles.zoom} aria-label="Zeitraum der Ansicht" value={zoom} onValueChange={(value) => setZoom(value as Zoom)}>
-        <SegmentedControlIndicator className={styles.zoomIndicator} />
-        {zoomOptions.map((option) => <SegmentedControlItem key={option.value} value={option.value} className={styles.zoomItem}>{option.label}</SegmentedControlItem>)}
+      <SegmentedControl tone="neutral" size="compact" aria-label="Zeitraum der Ansicht" value={zoom} onValueChange={(value) => { if (value) setZoom(value as Zoom); }}>
+        {zoomOptions.map((option) => <SegmentedControlItem key={option.value} value={option.value}>{option.label}</SegmentedControlItem>)}
       </SegmentedControl>
     </div>
     <p className={styles.intro} id={hintId}>

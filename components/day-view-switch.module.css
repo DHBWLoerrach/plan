@@ -1,0 +1,3 @@
+:where(.viewSwitch) { margin-top: 1.5rem; }
+.viewSwitchLabel { margin: 0 0 .3rem; font-size: .85rem; font-weight: 700; }
+.options { --segment-min-height: calc(2.75rem - 8px); }

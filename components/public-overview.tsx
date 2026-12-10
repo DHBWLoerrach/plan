@@ -14,13 +14,13 @@ import {
   AutocompleteList,
 } from "@ui-sdk/react/autocomplete";
 import { Field, FieldLabel } from "@ui-sdk/react/field";
-import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 
 import { ExternalLinkText } from "@/components/external-link-text";
 import { typingDelay } from "@/components/filter-bar";
+import { SegmentedControl, SegmentedControlItem } from "@/components/segmented-control";
 import { programContactsUrl } from "@/lib/product";
 import {
   highlightPieces,
@@ -362,10 +362,9 @@ export function PublicOverview({ overview, initialQuery, initialYear }: { overvi
       {overview.years.length > 1 ? <>
         <Field className={`${styles.yearField} ${styles.needsScript}`}>
           <FieldLabel className={styles.label}>Studienbeginn</FieldLabel>
-          <SegmentedControl className={styles.segments} value={year} onValueChange={(value) => { stay(); setYear(value ?? allYears); }}>
-            <SegmentedControlIndicator className={styles.segmentIndicator} />
-            <SegmentedControlItem className={styles.segment} value={allYears}>Alle</SegmentedControlItem>
-            {overview.years.map((candidate) => <SegmentedControlItem key={candidate.year} className={styles.segment}
+          <SegmentedControl className={styles.segments} size="tall" value={year} onValueChange={(value) => { stay(); setYear(value ?? allYears); }}>
+            <SegmentedControlItem value={allYears}>Alle</SegmentedControlItem>
+            {overview.years.map((candidate) => <SegmentedControlItem key={candidate.year}
               value={String(candidate.year)}>{candidate.year}</SegmentedControlItem>)}
           </SegmentedControl>
         </Field>
