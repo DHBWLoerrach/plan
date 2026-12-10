@@ -14,7 +14,7 @@ export function InternalNav({ account, current }: { account: ActiveAccount; curr
   const manages = managesAnyArea(account);
   const entries: { section: InternalSection; href: string; label: string }[] = [];
   // The day comes first because it is where signing in leads.
-  if (manages) entries.push({ section: "heute", href: "/intern/heute", label: "Heute" });
+  if (manages) entries.push({ section: "heute", href: "/intern/heute", label: "Tagesplan" });
   entries.push({ section: "home", href: "/intern", label: "Übersicht" });
   if (manages) entries.push({ section: "kurse", href: "/intern/kurse", label: "Kurse" });
   if (account.systemAdmin) entries.push({ section: "konten", href: "/intern/konten", label: "Konten" });

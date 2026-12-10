@@ -489,7 +489,7 @@ function shiftDay(day: string, days: number): string {
 test("opens on the own areas and keeps foreign courses read-only, confirming with the keyboard", async ({ page }) => {
   await signIn(page, "editor@test.invalid");
   await expect(page.getByRole("heading", { level: 1, name: "Heute" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Interner Bereich" }).getByRole("link", { name: "Heute" }))
+  await expect(page.getByRole("navigation", { name: "Interner Bereich" }).getByRole("link", { name: "Tagesplan" }))
     .toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("combobox", { name: "Bereich", exact: true })).toHaveCount(0);
   const dayRow = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: /^TIF26/u }) });

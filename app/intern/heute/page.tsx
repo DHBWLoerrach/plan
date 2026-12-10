@@ -25,11 +25,11 @@ import { searchParam } from "../search-params";
 import { adjacentDay, dayPageHref, requestedDay, requestedView, signInHref, type DayView } from "./day-address";
 
 /* Any other day than today is named by its date in the title: on a client-side change of day the title is what is
-   announced, so a title that kept saying „Heute“ would not tell that the day changed. */
+   announced, so a title that kept saying „Tagesplan“ would not tell that the day changed. */
 export async function generateMetadata({ searchParams }: PageProps<"/intern/heute">): Promise<Metadata> {
   await connection();
   const day = requestedDay(searchParam(await searchParams, "datum"));
-  return { title: day && day !== berlinCalendarDay() ? formatLongCalendarDay(day) : "Heute" };
+  return { title: day && day !== berlinCalendarDay() ? formatLongCalendarDay(day) : "Tagesplan" };
 }
 
 /**

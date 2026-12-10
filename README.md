@@ -9,7 +9,7 @@ Intern zeigt dieselbe Kursseite außerdem den aktuellen Vorlesungskalender aus d
 DHBW-Kalendersystem ausschließlich lesend an. Seine Kalendertermine werden nicht
 in den Planungsstand übernommen und nicht mit ihm veröffentlicht. Woche, Monat und
 chronologische Liste sind direkt adressierbare Ansichten desselben externen Feeds.
-Nach der Anmeldung öffnet die Seite **Heute** (`/intern/heute`): Sie zeigt für jeden
+Nach der Anmeldung öffnet die Seite **Tagesplan** (`/intern/heute`): Sie zeigt für jeden
 Kurs der eigenen Bereiche, dessen Studienzeitraum den heutigen Tag umfasst, die
 Kalendertermine des Tages aus demselben Feed. Sie blättert tageweise vor und zurück
 (`/intern/heute?datum=JJJJ-MM-TT`) und zeigt dann die Kurse, die an diesem Tag studieren. Ein solcher
