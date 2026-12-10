@@ -41,6 +41,22 @@ export function berlinCalendarDay(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+const berlinClock = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+/** The Berlin wall time to the minute as `YYYY-MM-DD HH:MM`: a string, so that a clock read twice within a minute is
+    equal. */
+export function berlinWallMinute(now: Date = new Date()): string {
+  const parts = Object.fromEntries(berlinClock.formatToParts(now).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+}
+
+/** The current instant in milliseconds: read through here, so that a page reads the clock as it reads the day. */
+export function currentInstant(): number {
+  return Date.now();
+}
+
 /** The calendar day the given number of days after the given one; a negative count steps backwards. */
 export function plusDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);

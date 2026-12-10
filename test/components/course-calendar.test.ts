@@ -14,6 +14,8 @@ const events: CalendarEvent[] = [
     location: "A336",
     description: "Bitte Laptop mitbringen",
     allDay: false,
+    startsAt: "2026-08-10T07:00:00.000Z",
+    endsAt: "2026-08-10T10:15:00.000Z",
   },
   {
     uid: "two",
@@ -23,6 +25,8 @@ const events: CalendarEvent[] = [
     location: "online: https://example.test/room",
     description: "",
     allDay: false,
+    startsAt: "2026-08-11T11:00:00.000Z",
+    endsAt: "2026-08-11T12:00:00.000Z",
   },
 ];
 

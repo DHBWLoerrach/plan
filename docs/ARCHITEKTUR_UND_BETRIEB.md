@@ -49,6 +49,21 @@ Termine zeigen würde. Den Bereich bekommt sie als Parameter und prüft ihn gege
 eigenen Bereiche, weil das Cookie der Bereichsauswahl nur für `/intern` gilt. Der Browser
 behält die Markierungen eines Monats zehn Minuten, unvollständige — weil ein Feed nicht
 erreichbar war — nur eine Minute, so lange wie der Server einen solchen Feed zurückhält.
+Die Tafel „Jetzt“ am heutigen Tag liest dieselben Feeds über denselben Zwischenspeicher, der
+gleichzeitige Abrufe eines Kurses zusammenlegt, und wartet in einer eigenen Suspense-Grenze
+auf alle, sodass die Kurszeilen darunter weiter einzeln erscheinen. Der Server rendert sie
+zur Uhrzeit der Auslieferung, damit sie auch ohne JavaScript stimmt; im Browser folgt sie
+danach der Uhr: zu jeder vollen Minute, mit der auch ein Tag beginnt, und in jedem Augenblick,
+in dem sich eine auf die Minute aufgerundete Restzeit ändert, bis hin zu Beginn und Ende selbst;
+ein Termin ab 11:00:10 zeigt also ab 10:59:10 „in 1 Min.“ und läuft ab 11:00:10. Jeder Schritt
+liest die Uhr neu und wartet höchstens eine Minute, sodass die Tafel einer verstellten
+Systemuhr binnen einer Minute folgt; „Dieser Tag ist vorbei.“ zeigt sie erst nach dem Tag,
+eine auf den Vortag zurückgestellte Uhr sieht ihn noch bevorstehen. Sie
+rechnet dafür mit den echten Zeitpunkten, die der Parser neben der Berliner Ortszeit jedes
+Termins behält (`startsAt`, `endsAt`): In der Stunde der Zeitumstellung im Herbst ist die
+Ortszeit doppelt, und ein Termin über die Umstellung kann zu einer früheren Ortszeit enden,
+als er beginnt. Eine Zeit ohne Zone im Feed gilt als Berliner Ortszeit, in der doppelten
+Stunde als die frühere. Die Termine selbst stammen vom Laden der Seite.
 
 Die vorgesehene produktive Basis-URL ist
 `https://plan.apps.szi.dhbw-loerrach.de`. TLS-Terminierung, HSTS und die Weiterleitung an den

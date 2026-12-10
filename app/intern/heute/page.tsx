@@ -11,9 +11,10 @@ import { DayGridNow } from "@/components/day-grid-now";
 import { DayNavigation } from "@/components/day-navigation";
 import { DayPicker } from "@/components/day-picker";
 import { DayViewSwitch } from "@/components/day-view-switch";
+import { NowBoard, type NowBoardEntry } from "@/components/now-board";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
-import { berlinCalendarDay } from "@/lib/domain/calendar-day";
+import { berlinCalendarDay, currentInstant } from "@/lib/domain/calendar-day";
 import { formatLongCalendarDay, relativeDayName } from "@/lib/domain/calendar-format";
 import { calendarDescriptionParts, calendarEventDateTimeOnDay, calendarEventTimeOnDay, dayGridHours, dayGridRow, eventsDuringCalendarDay } from "@/lib/domain/course-calendar";
 import { getActiveAccount, managesAnyArea } from "@/lib/internal-auth";
@@ -22,7 +23,7 @@ import { readCourseCalendar } from "@/lib/services/course-calendar-feed";
 import { readCourseAreaSelection, selectCourseAreaAction } from "../course-area";
 import { studyingPrograms } from "../kurse/data";
 import { searchParam } from "../search-params";
-import { adjacentDay, dayPageHref, requestedDay, requestedView, signInHref, type DayView } from "./day-address";
+import { adjacentDay, courseWeekHref, dayPageHref, requestedDay, requestedView, signInHref, type DayView } from "./day-address";
 
 /* Any other day than today is named by its date in the title: on a client-side change of day the title is what is
    announced, so a title that kept saying „Tagesplan“ would not tell that the day changed. */
@@ -97,6 +98,31 @@ async function CourseDayGrid(props: CourseDayProps) {
         location: event.location, description: event.description }} />)}
   </ol>;
 }
+type BoardCourse = { id: string; code: string };
+
+/**
+ * The board of what runs now and next across the shown courses of today. It waits for all their feeds, in a boundary
+ * of its own, so the course rows below still stream in one by one. The feeds are read through the same cache as the
+ * rows, which also joins a read already under way.
+ */
+async function TodayBoard({ courses, day }: { courses: BoardCourse[]; day: string }) {
+  const results = await Promise.all(courses.map(async (course) => ({ course, result: await readCourseCalendar(course.code) })));
+  const entries: NowBoardEntry[] = results.flatMap(({ course, result }) => result.kind !== "available" ? []
+    : eventsDuringCalendarDay(result.events, day).filter((event) => !event.allDay).map((event, index) => ({
+      key: `${course.id}-${event.uid}-${event.start}-${index}`, courseCode: course.code,
+      // The week the entry is listed under, which for one running in from Sunday night is the one before.
+      courseHref: courseWeekHref(course.id, event.start.slice(0, 10), day), title: event.title, location: event.location,
+      start: event.start, startsAt: event.startsAt, endsAt: event.endsAt, allDay: false,
+      time: calendarEventTimeOnDay(event, day), dateTime: calendarEventDateTimeOnDay(event, day),
+    })));
+  const unavailable = results.filter(({ result }) => result.kind === "unavailable").map(({ course }) => course.code);
+  return <>
+    {/* Rendered at the time the page is served, so the board reads right without a script, if only as of then. */}
+    <NowBoard day={day} serverNow={currentInstant()} entries={entries} emptyNote={results.some(({ result }) => result.kind === "available")
+      ? "Heute keine Termine mit Uhrzeit." : "Kein Vorlesungskalender verfügbar."} />
+    {unavailable.length ? <p className="now-board__note">Nicht erreichbar, Termine können fehlen: {unavailable.join(", ")}</p> : null}
+  </>;
+}
 
 const gridHourLabels = Array.from({ length: dayGridHours.to - dayGridHours.from + 1 }, (_, index) => dayGridHours.from + index);
 
@@ -150,13 +176,20 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
       {day !== today ? <input type="hidden" name="datum" value={day} /> : null}
       {view === "grid" ? <input type="hidden" name="ansicht" value="raster" /> : null}
     </CourseAreaSelector> : null}
+    {day === today && programs.length ? <section className="now-board" aria-labelledby="now-board-heading">
+      <h2 id="now-board-heading" className="now-board__name">Jetzt</h2>
+      <Suspense fallback={<p className="now-board__empty">Kalendertermine werden geladen…</p>}>
+        <TodayBoard day={day} courses={programs.flatMap((program) => program.years.flatMap((year) => year.courses))
+          .map(({ id, code }) => ({ id, code }))} />
+      </Suspense>
+    </section> : null}
     <DayViewSwitch listHref={href({ day, view: "list" })} gridHref={href({ day, view: "grid" })} current={view} />
     {programs.length
       ? <GridDetails>{programs.map((program) => {
         const courses = program.years.flatMap((year) => year.courses);
         const courseHeading = (course: (typeof courses)[number], className: string) => <h3 className={className}>
           {/* The course leads to its week in the lecture calendar, the view this page is a one-day excerpt of. */}
-          <Link href={`/intern/kurse/${course.id}?kalender=woche${day !== today ? `&datum=${day}` : ""}`}>{course.code}</Link>
+          <Link href={courseWeekHref(course.id, day, today)}>{course.code}</Link>
         </h3>;
         /* Keyed by the day, so that a change of day shows each row loading anew; a kept boundary would instead hold the
            previous day on screen until the slowest feed has answered. */

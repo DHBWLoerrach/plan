@@ -9,6 +9,10 @@ export type CalendarEvent = {
   location: string;
   description: string;
   allDay: boolean;
+  /** The real moments as UTC instants. The wall times above cannot tell them apart in the hour the clocks go back,
+      and an entry across that change may end at an earlier wall time than it starts. */
+  startsAt: string;
+  endsAt: string;
 };
 
 export type CalendarGroup = { date: string; events: CalendarEvent[] };
@@ -47,13 +51,21 @@ function toBerlinWallTime(date: Date): Date {
   return new Date(Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second));
 }
 
-function parseDate(value: string | undefined): Date | null {
+/** The instant a Berlin wall time names; of the two in the hour the clocks go back, the earlier. */
+function fromBerlinWallTime(wall: Date): Date {
+  let instant = wall.getTime();
+  for (let step = 0; step < 2; step += 1) instant = wall.getTime() - (toBerlinWallTime(new Date(instant)).getTime() - instant);
+  const earlier = instant - 60 * 60_000;
+  return new Date(toBerlinWallTime(new Date(earlier)).getTime() === wall.getTime() ? earlier : instant);
+}
+
+function parseDate(value: string | undefined): { wall: Date; instant: Date } | null {
   if (!value) return null;
   const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/u.exec(value.trim());
   if (!match) return null;
   const [, year, month, day, hour = "0", minute = "0", second = "0", utc] = match;
   const date = new Date(Date.UTC(+year, +month - 1, +day, +hour, +minute, +second));
-  return utc ? toBerlinWallTime(date) : date;
+  return utc ? { wall: toBerlinWallTime(date), instant: date } : { wall: date, instant: fromBerlinWallTime(date) };
 }
 
 function unescapeText(value: string): string {
@@ -65,9 +77,11 @@ function unescapeText(value: string): string {
 }
 
 function eventFromProperties(properties: Record<string, string>): CalendarEvent | null {
-  const start = parseDate(properties.DTSTART);
-  const end = parseDate(properties.DTEND);
-  if (!start || !end) return null;
+  const parsedStart = parseDate(properties.DTSTART);
+  const parsedEnd = parseDate(properties.DTEND);
+  if (!parsedStart || !parsedEnd) return null;
+  const { wall: start, instant: startsAt } = parsedStart;
+  const { wall: end, instant: endsAt } = parsedEnd;
   const allDay = !properties.DTSTART.includes("T");
   /* DTEND does not belong to the event (RFC 5545): a single all-day entry on the sixth is written as ending on the
      seventh. Every view here reckons in the days an entry covers and asks its end whether a day is still one of them,
@@ -81,6 +95,8 @@ function eventFromProperties(properties: Record<string, string>): CalendarEvent 
     location: unescapeText(properties.LOCATION ?? "").trim(),
     description: unescapeText(properties.DESCRIPTION ?? "").trim(),
     allDay,
+    startsAt: startsAt.toISOString(),
+    endsAt: endsAt.toISOString(),
   };
 }
 
@@ -191,6 +207,33 @@ export function calendarEventDateTimeOnDay(event: CalendarEvent, day: string): s
 
 function localDateTime(value: string): string {
   return `${value.slice(0, 10)}T${clockTime(value)}`;
+}
+
+/**
+ * What runs at a moment and what begins next, for the board of a day. Both are reckoned in real instants, to the
+ * millisecond: a wall time is ambiguous in the hour the clocks go back, and rounding would hold an entry starting at
+ * 11:00:10 among the next ones until 11:01. An entry runs from its start up to, not including, its end; next are all
+ * entries sharing the earliest start still ahead that falls on the day. All-day entries are left out: they run all day
+ * and would fill the board.
+ */
+export function runningAndNext<T extends { start: string; startsAt: string; endsAt: string; allDay: boolean }>(entries: T[],
+  day: string, now: number): { running: T[]; next: T[] } {
+  const timed = entries.filter((entry) => !entry.allDay);
+  const running = timed.filter((entry) => Date.parse(entry.startsAt) <= now && now < Date.parse(entry.endsAt))
+    .sort((left, right) => Date.parse(left.endsAt) - Date.parse(right.endsAt));
+  const ahead = timed.filter((entry) => Date.parse(entry.startsAt) > now && entry.start.slice(0, 10) === day);
+  const first = Math.min(...ahead.map((entry) => Date.parse(entry.startsAt)));
+  return { running, next: ahead.filter((entry) => Date.parse(entry.startsAt) === first) };
+}
+
+/** The time from `now` to an instant, as „25 Min.“ or „1 Std. 5 Min.“. Rounded up to the minute only here: with 24½
+    minutes left it says 25, and it says 1 until the moment has come. */
+export function minutesFromNowPhrase(now: number, instant: string): string {
+  const minutes = Math.max(Math.ceil((Date.parse(instant) - now) / 60_000), 0);
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return `${rest} Min.`;
+  return rest ? `${hours} Std. ${rest} Min.` : `${hours} Std.`;
 }
 
 /** A location as written in the feed, cut into the text around its addresses and the addresses themselves. */

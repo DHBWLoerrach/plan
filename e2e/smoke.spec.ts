@@ -559,7 +559,11 @@ test("opens on the own areas and keeps foreign courses read-only, confirming wit
 
   await test.step("show the day as a grid and keep it while paging", async () => {
     await page.goto("/intern/heute");
+    // Today opens with the board of what runs now; no calendar is reachable from the suite, and it says so.
+    const board = page.getByRole("region", { name: "Jetzt" });
+    await expect(board.getByText("Kein Vorlesungskalender verfügbar.")).toBeVisible();
     await page.getByRole("navigation", { name: "Ansicht des Tages" }).getByRole("link", { name: "Raster" }).click();
+    await expect(board).toBeVisible();
     await expect(page).toHaveURL(/\/intern\/heute\?ansicht=raster$/u);
     await expect(page.getByRole("navigation", { name: "Ansicht des Tages" }).getByRole("link", { name: "Raster" }))
       .toHaveAttribute("aria-current", "page");
@@ -569,6 +573,7 @@ test("opens on the own areas and keeps foreign courses read-only, confirming wit
 
     await page.getByRole("navigation", { name: "Tage blättern" }).getByRole("link", { name: "Nächster Tag" }).click();
     await expect(page).toHaveURL(/\/intern\/heute\?datum=\d{4}-\d{2}-\d{2}&ansicht=raster$/u);
+    await expect(board).toHaveCount(0);
     await page.getByRole("navigation", { name: "Tage blättern" }).getByRole("link", { name: "Heute" }).click();
     await expect(page).toHaveURL(/\/intern\/heute\?ansicht=raster$/u);
 

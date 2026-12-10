@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  minutesFromNowPhrase,
+  runningAndNext,
   calendarDescriptionParts,
   calendarLocationParts,
   calendarEventPlacements,
@@ -42,6 +44,8 @@ describe("parseCourseCalendar", () => {
       location: "A336",
       description: "Zeile 1\nZeile 2",
       allDay: false,
+      startsAt: "2026-05-13T07:00:00.000Z",
+      endsAt: "2026-05-13T10:15:00.000Z",
     });
   });
 
@@ -166,7 +170,7 @@ describe("calendarEventPlacements", () => {
 });
 
 describe("calendarEventTimeOnDay", () => {
-  const event = { uid: "one", title: "Analysis", location: "", description: "" };
+  const event = { uid: "one", title: "Analysis", location: "", description: "", startsAt: "", endsAt: "" };
 
   it("writes the Berlin wall time a timed entry runs from and to", () => {
     const [parsed] = parseCourseCalendar(calendar("BEGIN:VEVENT\r\nUID:one\r\nSUMMARY:Analysis\r\nDTSTART:20261105T071500Z\r\nDTEND:20261105T103000Z\r\nEND:VEVENT"));
@@ -234,7 +238,8 @@ describe("calendarLocationParts", () => {
 
 describe("dayGridRow", () => {
   const timed = (uid: string, start: string, end: string) =>
-    ({ uid, title: uid, start: `2026-12-10T${start}:00.000Z`, end: `2026-12-10T${end}:00.000Z`, location: "", description: "", allDay: false });
+    ({ uid, title: uid, start: `2026-12-10T${start}:00.000Z`, end: `2026-12-10T${end}:00.000Z`, location: "", description: "", allDay: false,
+      startsAt: "", endsAt: "" });
   // The grid spans 07:00 to 20:00, 13 hours, so an hour is 1/13 of its width.
   const hour = 1 / 13;
 
@@ -289,7 +294,8 @@ describe("dayGridRow", () => {
 
 describe("daysWithCourseEvents", () => {
   const event = (start: string, end: string, allDay = false) =>
-    ({ uid: start, title: start, start: `${start}:00.000Z`, end: `${end}:00.000Z`, location: "", description: "", allDay });
+    ({ uid: start, title: start, start: `${start}:00.000Z`, end: `${end}:00.000Z`, location: "", description: "", allDay, startsAt: "",
+      endsAt: "" });
 
   it("marks the days on which a course has an entry while it studies, as the day page shows them", () => {
     const studying = { studyStart: "2026-12-02", studyEnd: "2026-12-31", events: [
@@ -305,7 +311,8 @@ describe("daysWithCourseEvents", () => {
 
 describe("entries running overnight", () => {
   const at = (uid: string, start: string, end: string) =>
-    ({ uid, title: uid, start: `${start}:00.000Z`, end: `${end}:00.000Z`, location: "", description: "", allDay: false });
+    ({ uid, title: uid, start: `${start}:00.000Z`, end: `${end}:00.000Z`, location: "", description: "", allDay: false, startsAt: "",
+      endsAt: "" });
   const overnight = at("exam", "2026-12-10T22:00", "2026-12-11T02:00");
   const toMidnight = at("party", "2026-12-10T20:00", "2026-12-11T00:00");
   const throughDay = at("fair", "2026-12-10T08:00", "2026-12-12T18:00");
@@ -368,5 +375,77 @@ describe("entries running overnight", () => {
   it("mark the days they run on", () => {
     const course = { studyStart: "2026-10-01", studyEnd: "2029-09-30", events: [overnight] };
     expect(daysWithCourseEvents([course], "2026-12-09", "2026-12-12")).toEqual(["2026-12-10", "2026-12-11"]);
+  });
+});
+
+describe("the board of today", () => {
+  // In December Berlin is an hour ahead of UTC.
+  const instant = (wall: string) => new Date(Date.parse(`${wall}Z`) - 60 * 60_000).toISOString();
+  const entry = (start: string, end: string, allDay = false) =>
+    ({ start: `${start}.000Z`, end: `${end}.000Z`, startsAt: instant(start), endsAt: instant(end), allDay });
+  const at = (wall: string) => Date.parse(instant(wall));
+  const lecture = entry("2026-12-10T09:00:00", "2026-12-10T10:30:00");
+  const lab = entry("2026-12-10T10:00:00", "2026-12-10T12:00:00");
+  const lunchTalk = entry("2026-12-10T13:00:00", "2026-12-10T13:45:00");
+  const seminar = entry("2026-12-10T13:00:00", "2026-12-10T16:00:00");
+  const evening = entry("2026-12-10T18:00:00", "2026-12-10T19:00:00");
+  const holiday = entry("2026-12-10T00:00:00", "2026-12-11T00:00:00", true);
+  const all = [evening, seminar, lab, lecture, lunchTalk, holiday];
+
+  it("shows what runs, the sooner ending first, and every entry of the next start", () => {
+    expect(runningAndNext(all, "2026-12-10", at("2026-12-10T10:15:00"))).toEqual({ running: [lecture, lab], next: [seminar, lunchTalk] });
+  });
+
+  it("lets an entry run up to, not including, its end, and leaves all-day entries out", () => {
+    expect(runningAndNext(all, "2026-12-10", at("2026-12-10T10:30:00"))).toEqual({ running: [lab], next: [seminar, lunchTalk] });
+    expect(runningAndNext(all, "2026-12-10", at("2026-12-10T09:00:00")).running).toEqual([lecture]);
+    expect(runningAndNext(all, "2026-12-10", at("2026-12-10T12:30:00"))).toEqual({ running: [], next: [seminar, lunchTalk] });
+  });
+
+  it("has nothing next once the day's last entry has begun, even with entries on the next day", () => {
+    const tomorrow = entry("2026-12-11T08:00:00", "2026-12-11T09:00:00");
+    expect(runningAndNext([...all, tomorrow], "2026-12-10", at("2026-12-10T18:30:00"))).toEqual({ running: [evening], next: [] });
+    expect(runningAndNext([...all, tomorrow], "2026-12-10", at("2026-12-10T20:00:00"))).toEqual({ running: [], next: [] });
+  });
+
+  it("counts entries running in from the night before, and moves an entry over to the second it starts and ends", () => {
+    const overnight = entry("2026-12-09T22:00:00", "2026-12-10T02:00:00");
+    const late = entry("2026-12-10T11:00:10", "2026-12-10T12:00:30");
+    expect(runningAndNext([overnight, late], "2026-12-10", at("2026-12-10T01:00:00")).running).toEqual([overnight]);
+    expect(runningAndNext([late], "2026-12-10", at("2026-12-10T11:00:09"))).toEqual({ running: [], next: [late] });
+    expect(runningAndNext([late], "2026-12-10", at("2026-12-10T11:00:40"))).toEqual({ running: [late], next: [] });
+    expect(runningAndNext([late], "2026-12-10", at("2026-12-10T12:00:29")).running).toEqual([late]);
+    expect(runningAndNext([late], "2026-12-10", at("2026-12-10T12:00:30")).running).toEqual([]);
+  });
+
+  it("phrases the time left or ahead, rounded up to the minute", () => {
+    const now = at("2026-12-10T10:15:00");
+    expect(minutesFromNowPhrase(now, instant("2026-12-10T10:30:00"))).toBe("15 Min.");
+    expect(minutesFromNowPhrase(now + 30_000, instant("2026-12-10T10:30:00"))).toBe("15 Min.");
+    expect(minutesFromNowPhrase(now, instant("2026-12-10T11:15:00"))).toBe("1 Std.");
+    expect(minutesFromNowPhrase(now, instant("2026-12-10T13:00:00"))).toBe("2 Std. 45 Min.");
+    expect(minutesFromNowPhrase(at("2026-12-10T09:00:00"), instant("2026-12-10T09:00:30"))).toBe("1 Min.");
+    expect(minutesFromNowPhrase(at("2026-12-10T23:30:00"), instant("2026-12-11T00:10:00"))).toBe("40 Min.");
+  });
+});
+
+describe("the hour the clocks go back", () => {
+  // On 25 October 2026 Berlin goes from 03:00 summer time back to 02:00 at 01:00 UTC, so 02:00–03:00 happens twice.
+  const parse = (start: string, end: string) => parseCourseCalendar(calendar(
+    ["BEGIN:VEVENT", "UID:night", "SUMMARY:Nacht", `DTSTART:${start}`, `DTEND:${end}`, "END:VEVENT"].join("\r\n")))[0];
+
+  it("keeps the real moments of an entry whose wall time ends before it starts", () => {
+    const event = parse("20261025T004500Z", "20261025T011500Z");
+    expect(event).toMatchObject({ start: "2026-10-25T02:45:00.000Z", end: "2026-10-25T02:15:00.000Z",
+      startsAt: "2026-10-25T00:45:00.000Z", endsAt: "2026-10-25T01:15:00.000Z" });
+    const { running } = runningAndNext([event], "2026-10-25", Date.parse("2026-10-25T01:00:00Z"));
+    expect(running).toEqual([event]);
+    expect(minutesFromNowPhrase(Date.parse("2026-10-25T01:00:00Z"), event.endsAt)).toBe("15 Min.");
+  });
+
+  it("reads a time without zone as Berlin wall time, the earlier of the two in the repeated hour", () => {
+    expect(parse("20260706T090000", "20260706T100000")).toMatchObject({ startsAt: "2026-07-06T07:00:00.000Z", endsAt: "2026-07-06T08:00:00.000Z" });
+    expect(parse("20261025T023000", "20261025T040000")).toMatchObject({ startsAt: "2026-10-25T00:30:00.000Z", endsAt: "2026-10-25T03:00:00.000Z" });
+    expect(parse("20261210T090000", "20261210T100000")).toMatchObject({ startsAt: "2026-12-10T08:00:00.000Z" });
   });
 });

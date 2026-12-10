@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adjacentDay, dayPageHref, dayPickerSpan, requestedDay, requestedView, signInHref } from "@/app/intern/heute/day-address";
+import { adjacentDay, courseWeekHref, dayPageHref, dayPickerSpan, requestedDay, requestedView, signInHref } from "@/app/intern/heute/day-address";
 
 describe("day page addresses", () => {
   it("leaves out today and the list, the page's defaults", () => {
@@ -63,5 +63,13 @@ describe("dayPickerSpan", () => {
   it("ends at the ends of the range", () => {
     expect(dayPickerSpan("1900-01")).toEqual({ from: "1900-01-01", to: "1900-02-06" });
     expect(dayPickerSpan("2199-12")).toEqual({ from: "2199-11-25", to: "2199-12-31" });
+  });
+});
+
+describe("courseWeekHref", () => {
+  it("opens the week holding the day, the current one without a date", () => {
+    expect(courseWeekHref("c1", "2026-12-10", "2026-12-10")).toBe("/intern/kurse/c1?kalender=woche");
+    // An entry running from Sunday night into Monday is listed in the week it began.
+    expect(courseWeekHref("c1", "2026-12-13", "2026-12-14")).toBe("/intern/kurse/c1?kalender=woche&datum=2026-12-13");
   });
 });

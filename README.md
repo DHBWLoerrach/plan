@@ -17,6 +17,8 @@ Link führt auch über die Anmeldung hinweg zu seinem Tag, und ein gewählter Be
 an jedem Tag, auch wenn zu wenige Kurse studieren, um die Auswahl sonst anzubieten.
 Jeder andere Tag lässt sich als Datum eintippen oder im Kalender wählen, der die Tage mit
 Kalenderterminen im gewählten Bereich oder den eigenen Bereichen markiert.
+Am heutigen Tag steht darüber die Tafel „Jetzt“: welche Termine gerade laufen und
+welche als Nächstes beginnen, mit der verbleibenden Zeit.
 Neben der Liste zeigt das Raster (`?ansicht=raster`) die Kurse als Zeilen über den
 Stunden von 7 bis 20 Uhr, am heutigen Tag mit einer Linie für „jetzt“; jeder Termin
 öffnet dort seine Details mit Ort, Online-Raum und Beschreibung.
