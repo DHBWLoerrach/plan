@@ -8,7 +8,6 @@ import { DeleteCourseForm, EditCourseForm } from "@/components/course-forms";
 import { CoursePlanWorkspace } from "@/components/course-plan-editor";
 import { CoursePublicationControls } from "@/components/course-publication-controls";
 import { CourseViewSwitch } from "@/components/course-view-switch";
-import { InternalNav } from "@/components/internal-nav";
 import { PlanEventTable, PlanMatrix } from "@/components/plan-matrix";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
@@ -101,7 +100,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/i
     const course = findInternalCourse(sqlite, courseId, account);
     if (!course) notFound();
     const anchor = normalizeCalendarAnchor(searchParam(raw, "datum"), berlinCalendarDay());
-    return <SiteShell nav={<InternalNav account={account} current="kurse" />}><article className="plan-detail">
+    return <SiteShell section="kurse"><article className="plan-detail">
       <CourseHeading course={course} />
       <CourseViewSwitch courseId={course.id} current="calendar" />
       <Suspense fallback={<p role="status">Vorlesungskalender wird geladen…</p>}>
@@ -125,7 +124,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/i
        (ADR 0011) — the one this page belongs to included. One rule for every column is what makes the heading
        readable: were that column exempt, a missing mark would mean „published“ beside it and „not covered here“ on it. */
     const unpublishedCourseIds = courses.filter((candidate) => candidate.state === "UNPUBLISHED").map((candidate) => candidate.id);
-    return <SiteShell nav={<InternalNav account={account} current="kurse" />}><article className="plan-detail">
+    return <SiteShell section="kurse"><article className="plan-detail">
       <CourseHeading course={course} />
       <CourseViewSwitch courseId={course.id} current="comparison" />
       <ComparisonSwitch courseId={course.id} scope={scope} shown={comparison.length} />
@@ -142,7 +141,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/i
   const { course, comparison, phases, events } = plan;
   const created = searchParam(raw, "angelegt") === "1";
 
-  return <SiteShell nav={<InternalNav account={account} current="kurse" />}><article className="plan-detail">
+  return <SiteShell section="kurse"><article className="plan-detail">
     <CourseHeading course={course} state={!course.editable} />
     {created ? <p role="status">Der Kurs wurde angelegt.</p> : null}
 

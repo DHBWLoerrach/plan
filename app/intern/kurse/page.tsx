@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { CourseListFilter } from "@/components/course-list-filter";
-import { InternalNav } from "@/components/internal-nav";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
 import { formatCalendarDay, formatCalendarPeriod } from "@/lib/domain/calendar-format";
@@ -141,7 +140,7 @@ export default async function CoursesPage({ searchParams }: PageProps<"/intern/k
      one step it names and not a return to the unfiltered list. */
   const widerQuery = { ...filterQuery({ ...filters, responsibility: "all" }), sort, direction };
 
-  return <SiteShell nav={<InternalNav account={account} current="kurse" />}><section className="course-overview" aria-labelledby="courses-heading">
+  return <SiteShell section="kurse"><section className="course-overview" aria-labelledby="courses-heading">
     <header className="course-overview__header">
       <div className="course-overview__title"><h1 id="courses-heading">Kurse</h1><span className="course-overview__separator" aria-hidden="true">·</span>
         <p className="course-overview__count" aria-live="polite">{courseCountLabel(courses.length, totalInScope, narrowed)}</p></div>

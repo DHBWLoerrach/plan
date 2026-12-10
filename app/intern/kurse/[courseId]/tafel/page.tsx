@@ -3,7 +3,6 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { CourseViewSwitch } from "@/components/course-view-switch";
-import { InternalNav } from "@/components/internal-nav";
 import { PlanningBoard } from "@/components/planning-board";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
@@ -27,7 +26,7 @@ export default async function PlanningBoardPage({ params, searchParams }: PagePr
   if (!plan) notFound();
   const { course, comparison, phases, events } = plan;
 
-  return <SiteShell nav={<InternalNav account={account} current="kurse" />}><article className="plan-detail">
+  return <SiteShell section="kurse"><article className="plan-detail">
     <p className="eyebrow">Interner Bereich</p>
     <h1>Kurs {course.code}</h1>
     <p>{course.program} · Bereich {course.areaName} · Studienzeitraum {formatCalendarPeriod(course.studyStart, course.studyEnd)}</p>

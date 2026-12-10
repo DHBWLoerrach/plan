@@ -11,7 +11,10 @@ function accountMonogram(email: string): string {
 }
 
 /**
- * Who is signed in, the own account page and signing out, gathered behind one button in the header.
+ * Who is signed in, the own account page and signing out, gathered behind one monogram button in the header.
+ *
+ * The button shows only the circle so the header stays compact and does not expose the address during screen sharing;
+ * the full address stays announced for assistive technology and is shown inside the opened panel.
  *
  * The panel is a native popover: the browser owns Escape, dismissal on an outside click and returning focus to the
  * button, which is what BARRIEREFREIHEIT.md demands of a menu. Written by hand these would need client state, and
@@ -21,7 +24,7 @@ export function AccountMenu({ account }: { account: ActiveAccount }) {
   return <div className="account-menu">
     <button type="button" className="account-menu__toggle" popoverTarget={panelId}>
       <span className="account-menu__avatar" aria-hidden="true">{accountMonogram(account.email)}</span>
-      <span className="account-menu__email">{account.email}</span>
+      <span className="sr-only">Konto: {account.email}</span>
     </button>
     <div id={panelId} popover="auto" className="account-menu__panel">
       <p className="account-menu__signed-in">Angemeldet als <strong>{account.email}</strong></p>

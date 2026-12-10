@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { AdoptCourseForm } from "@/components/course-forms";
-import { InternalNav } from "@/components/internal-nav";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
 import { berlinCalendarDay } from "@/lib/domain/calendar-day";
@@ -33,7 +32,7 @@ export default async function NewCourseFromTemplatePage({ searchParams }: PagePr
     ? { ...nextYearProposal(template, berlinCalendarDay()), programId: programs.some((program) => program.id === template.programId) ? template.programId : "" }
     : undefined;
 
-  return <SiteShell nav={<InternalNav account={account} current="kurse" />}><section className="search-panel narrow-panel" aria-labelledby="new-course-heading">
+  return <SiteShell section="kurse"><section className="search-panel narrow-panel" aria-labelledby="new-course-heading">
     <p className="eyebrow">Kurs anlegen</p>
     <h1 id="new-course-heading">Aus Vorlage übernehmen</h1>
     <p>Eine Übernahme kopiert Kursverlauf und Termine der Vorlage einmalig und versetzt sie um ganze Wochen; danach besteht zwischen Vorlage und neuem Kurs keine Verbindung.</p>

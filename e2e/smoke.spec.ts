@@ -491,8 +491,24 @@ function shiftDay(day: string, days: number): string {
 test("opens on the own areas and keeps foreign courses read-only, confirming with the keyboard", async ({ page }) => {
   await signIn(page, "editor@test.invalid");
   await expect(page.getByRole("heading", { level: 1, name: "Heute" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Interner Bereich" }).getByRole("link", { name: "Tagesplan" }))
-    .toHaveAttribute("aria-current", "page");
+  const header = page.getByRole("banner");
+  const nav = header.getByRole("navigation", { name: "Interner Bereich" });
+  const activeTab = nav.getByRole("link", { name: "Tagesplan" });
+  const inactiveTab = nav.getByRole("link", { name: "Übersicht" });
+  await expect(activeTab).toHaveAttribute("aria-current", "page");
+  await expect(header.getByRole("link", { name: "Übersicht" })).toHaveCount(1);
+  // Only the active tab draws a bottom border, so forced-colors mode keeps it distinguishable from inactive tabs.
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(activeTab).not.toHaveCSS("border-bottom-width", "0px");
+  await expect(inactiveTab).toHaveCSS("border-bottom-width", "0px");
+  await expect(inactiveTab).toHaveCSS("border-top-width", "0px");
+  await page.emulateMedia({ forcedColors: "none" });
+  const accountButton = header.getByRole("button", { name: "Konto: editor@test.invalid" });
+  await expect(accountButton).toBeVisible();
+  await accountButton.click();
+  await expect(page.getByText("Angemeldet als editor@test.invalid")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Angemeldet als editor@test.invalid")).toBeHidden();
   await expect(page.getByRole("combobox", { name: "Bereich", exact: true })).toHaveCount(0);
   const dayRow = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: /^TIF26/u }) });
   await expect(dayRow.getByRole("link")).toHaveAttribute("href", "/intern/kurse/e2e-course?kalender=woche");
@@ -623,7 +639,7 @@ test("opens on the own areas and keeps foreign courses read-only, confirming wit
     await page.setViewportSize(viewport);
   });
 
-  await page.getByRole("link", { name: "Übersicht" }).first().click();
+  await page.getByRole("link", { name: "Übersicht" }).click();
   await expect(page).toHaveURL(/\/intern$/u);
   await expect(page.getByRole("combobox", { name: "Bereich", exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "E2E Testinformatik" })).toBeVisible();

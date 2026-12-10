@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { CourseAreaSelector } from "@/components/course-area-selector";
-import { InternalNav } from "@/components/internal-nav";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
 import { berlinCalendarDay } from "@/lib/domain/calendar-day";
@@ -34,7 +33,7 @@ export default async function InternalHome() {
      occur twice. With a single area it would repeat that name above every group and distinguish nothing. */
   const namesAreas = new Set(programs.map((program) => program.areaName)).size > 1;
 
-  return <SiteShell nav={<InternalNav account={account} current="home" />}><div className="internal-overview">
+  return <SiteShell section="home"><div className="internal-overview">
     {/* The header names the account, the section navigation marks this page and the tab title states it, so a visible
         title line would say a fourth time where one is. It stays for assistive technology, which reads the document
         rather than the marked navigation entry, and it keeps the study programs below it at a heading level of their

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
-import { InternalNav } from "@/components/internal-nav";
 import { SiteShell } from "@/components/site-shell";
 import { GeneratedCourseForm } from "@/components/generated-course-form";
 import { sqlite } from "@/lib/db";
@@ -23,7 +22,7 @@ export default async function NewGeneratedCoursePage() {
   if (!managesAnyArea(account)) redirect("/intern");
   const programs = programOptions(sqlite, account);
 
-  return <SiteShell nav={<InternalNav account={account} current="kurse" />}><section className="search-panel" aria-labelledby="new-course-heading">
+  return <SiteShell section="kurse"><section className="search-panel" aria-labelledby="new-course-heading">
     <p className="eyebrow">Kurs anlegen</p>
     <h1 id="new-course-heading">Kursverlauf erzeugen</h1>
     <p>Aus Studiengang und Kurskennung entsteht ein Vorschlag für den Studienzeitraum. Die gewählte Startphase bestimmt den Kursverlauf: zwei Kursphasen je Semester, Theorie und Praxis im Wechsel, lückenlos über den ganzen Studienzeitraum. Jede Angabe bleibt änderbar.</p>

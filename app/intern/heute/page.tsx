@@ -11,7 +11,6 @@ import { DayGridNow } from "@/components/day-grid-now";
 import { DayNavigation } from "@/components/day-navigation";
 import { DayPicker } from "@/components/day-picker";
 import { DayViewSwitch } from "@/components/day-view-switch";
-import { InternalNav } from "@/components/internal-nav";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
 import { berlinCalendarDay } from "@/lib/domain/calendar-day";
@@ -132,7 +131,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
      occur twice. */
   const namesAreas = new Set(programs.map((program) => program.areaName)).size > 1;
 
-  return <SiteShell nav={<InternalNav account={account} current="heute" />}><section className="today" aria-labelledby="today-heading">
+  return <SiteShell section="heute"><section className="today" aria-labelledby="today-heading">
     <header className="course-overview__header">
       {relativeName
         ? <div className="course-overview__title"><h1 id="today-heading">{relativeName}</h1><span className="course-overview__separator" aria-hidden="true">·</span>

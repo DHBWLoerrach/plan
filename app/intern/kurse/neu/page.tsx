@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
-import { InternalNav } from "@/components/internal-nav";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
 import { getActiveAccount, managesAnyArea } from "@/lib/internal-auth";
@@ -27,7 +26,7 @@ export default async function NewCoursePage() {
   const programs = programOptions(sqlite, account).length;
   const templates = adoptionTemplateChoices(sqlite, account).length;
 
-  return <SiteShell nav={<InternalNav account={account} current="kurse" />}><section className="search-panel" aria-labelledby="new-course-heading">
+  return <SiteShell section="kurse"><section className="search-panel" aria-labelledby="new-course-heading">
     <p className="eyebrow">Interner Bereich</p>
     <h1 id="new-course-heading">Kurs anlegen</h1>
     <p>Wählen Sie, wie der Kursverlauf des neuen Kurses entsteht. Beide Wege legen denselben Kurs an; nach der Anlage sind Kursverlauf und Termine wie gewohnt einzeln bearbeitbar.</p>
