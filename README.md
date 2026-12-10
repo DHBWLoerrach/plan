@@ -11,7 +11,10 @@ in den Planungsstand übernommen und nicht mit ihm veröffentlicht. Woche, Monat
 chronologische Liste sind direkt adressierbare Ansichten desselben externen Feeds.
 Nach der Anmeldung öffnet die Seite **Heute** (`/intern/heute`): Sie zeigt für jeden
 Kurs der eigenen Bereiche, dessen Studienzeitraum den heutigen Tag umfasst, die
-Kalendertermine des Tages aus demselben Feed.
+Kalendertermine des Tages aus demselben Feed. Sie blättert tageweise vor und zurück
+(`/intern/heute?datum=JJJJ-MM-TT`) und zeigt dann die Kurse, die an diesem Tag studieren. Ein solcher
+Link führt auch über die Anmeldung hinweg zu seinem Tag, und ein gewählter Bereich gilt
+an jedem Tag, auch wenn zu wenige Kurse studieren, um die Auswahl sonst anzubieten.
 Die Blockplanung ist der erste Baustein einer breiter angelegten
 Anwendung für den Studienbetrieb.
 

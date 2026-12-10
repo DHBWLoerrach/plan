@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatApproximateWeeks, formatCalendarDay, formatCalendarPeriod, formatCompactDuration, formatLongCalendarDay, formatPeriodDuration, weekdayName } from "@/lib/domain/calendar-format";
+import { formatApproximateWeeks, formatCalendarDay, formatCalendarPeriod, formatCompactDuration, formatLongCalendarDay, formatPeriodDuration, relativeDayName, weekdayName } from "@/lib/domain/calendar-format";
 
 describe("formatCalendarDay", () => {
   it("formats a calendar day in German notation", () => {
@@ -88,5 +88,20 @@ describe("weekdayName", () => {
 describe("formatLongCalendarDay", () => {
   it("writes weekday, day, month and year out in full", () => {
     expect(formatLongCalendarDay("2026-11-05")).toBe("Donnerstag, 5. November 2026");
+  });
+});
+
+describe("relativeDayName", () => {
+  it("names the days next to the reference day and nothing beyond them", () => {
+    expect(relativeDayName("2026-12-09", "2026-12-10")).toBe("Gestern");
+    expect(relativeDayName("2026-12-10", "2026-12-10")).toBe("Heute");
+    expect(relativeDayName("2026-12-11", "2026-12-10")).toBe("Morgen");
+    expect(relativeDayName("2026-12-12", "2026-12-10")).toBeNull();
+    expect(relativeDayName("2026-12-08", "2026-12-10")).toBeNull();
+  });
+
+  it("counts across a change to summer time and a year boundary", () => {
+    expect(relativeDayName("2027-03-29", "2027-03-28")).toBe("Morgen");
+    expect(relativeDayName("2026-12-31", "2027-01-01")).toBe("Gestern");
   });
 });

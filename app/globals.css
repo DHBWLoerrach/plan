@@ -508,7 +508,11 @@ p[role="status"] { margin: 0; color: var(--success); }
 /* The day page lists one row per studying course: the course and where it stands on the left, its calendar entries
    for the day on the right. Courses without entries keep their row, so a course in its practice phase is seen to have
    none rather than missing from the list. Below the width where both columns fit, the entries move under the course. */
-.today > .course-overview__header { margin-bottom: 1.4rem; }
+.today > .course-overview__header { flex-wrap: wrap; margin-bottom: 1.4rem; }
+.day-navigation { display: flex; flex-wrap: wrap; gap: .35rem; }
+.day-navigation a { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: .45rem .75rem; border: 1px solid var(--field-border); background: #fff; color: var(--ink); font-weight: 700; text-decoration: none; }
+.day-navigation a:hover { background: var(--surface); }
+.day-navigation kbd { color: var(--gray); font: inherit; font-size: .8rem; font-weight: 400; }
 .today-courses { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .today-course { display: grid; grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr); gap: .4rem 1rem; padding: .6rem .75rem; background: #fff; border: 1px solid var(--line); }
 .today-course__code { margin: 0; font-size: 1rem; }

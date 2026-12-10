@@ -35,7 +35,8 @@ Kalenderansicht oder Kalender-API gehört nicht zur Systemgrenze. Wochen-, Monat
 und Listenansicht tragen Ansicht und Bezugsdatum in der Adresse; die interne Route
 liefert dafür höchstens die Termine des sichtbaren Zeitraums beziehungsweise 200
 kommende Listeneinträge. Die Seite „Heute“ liest die Feeds aller Kurse der eigenen
-Bereiche, die heute studieren, parallel und über denselben Zwischenspeicher; jeder Kurs
+Bereiche, die am gezeigten Tag studieren — heute oder dem Tag in `datum` —, parallel und
+über denselben Zwischenspeicher, sodass das Blättern innerhalb seiner Gültigkeit keine weiteren Abrufe auslöst; jeder Kurs
 wird für sich nachgeladen, sodass ein langsamer oder nicht erreichbarer Feed nur seine
 eigene Zeile verzögert.
 

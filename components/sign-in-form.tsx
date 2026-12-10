@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { PasswordField } from "@/components/password-field";
 
-export function SignInForm() {
+export function SignInForm({ destination }: { destination: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
 
@@ -16,15 +16,16 @@ export function SignInForm() {
     const response = await fetch("/api/auth/sign-in/email", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: formData.get("email"), password: formData.get("password"), callbackURL: "/intern/heute" }),
+      body: JSON.stringify({ email: formData.get("email"), password: formData.get("password"), callbackURL: destination }),
     });
     if (!response.ok) {
       setError("Die Anmeldung war nicht erfolgreich. Prüfen Sie E-Mail-Adresse und Passwort.");
       return;
     }
-    // The day page is the entry page; an account without an area is sent on from there to the overview. The internal
-    // pages are rendered per request, so the client router fetches it with the session cookie just set.
-    router.push("/intern/heute");
+    // The day page is the entry page, for the day a link asked for if any; an account without an area is sent on from
+    // there to the overview. The internal pages are rendered per request, so the client router fetches it with the
+    // session cookie just set.
+    router.push(destination);
   }
 
   return <form action={signIn} className="sign-in-form">

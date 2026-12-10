@@ -31,6 +31,12 @@ export function formatLongCalendarDay(day: string): string {
   return `${weekdayName(day)}, ${longDayFormatter.format(utcDate(day))}`;
 }
 
+/** „Gestern“, „Heute“ or „Morgen“ for a day next to the reference day, and nothing for any day further away. */
+export function relativeDayName(day: string, today: string): string | null {
+  const offset = Math.round((utcDate(day).getTime() - utcDate(today).getTime()) / 86_400_000);
+  return offset === -1 ? "Gestern" : offset === 0 ? "Heute" : offset === 1 ? "Morgen" : null;
+}
+
 function weeksAndDays(startDate: string, endDate: string): { weeks: number; days: number } {
   const total = inclusiveDays(startDate, endDate);
   return { weeks: Math.floor(total / 7), days: total % 7 };

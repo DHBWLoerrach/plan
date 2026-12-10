@@ -58,10 +58,15 @@ test("sets a password from a link and signs in", async ({ page }) => {
   await page.getByRole("button", { name: "Passwort speichern" }).click();
   await expect(page).toHaveURL(/\/intern\/anmelden\?passwort=gesetzt$/u);
 
+  // A link to a day, opened without a session, still leads to that day once signed in. The day lies in the past, so
+  // that it is never today, yesterday or tomorrow, which the page would name differently.
+  await page.goto("/intern/heute?datum=2020-01-15");
+  await expect(page).toHaveURL(/\/intern\/anmelden\?datum=2020-01-15$/u);
   await page.getByLabel("Dienstliche E-Mail-Adresse").fill("link@test.invalid");
   await page.getByLabel("Passwort", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Anmelden" }).click();
-  await expect(page).toHaveURL(/\/intern\/heute$/u);
+  await expect(page).toHaveURL(/\/intern\/heute\?datum=2020-01-15$/u);
+  await expect(page.getByRole("heading", { level: 1, name: "Mittwoch, 15. Januar 2020" })).toBeVisible();
 });
 
 /** The focus ring a control draws, read whole: a color alone is computed even where no ring is drawn. */
@@ -223,6 +228,41 @@ test("edits, publishes and publicly reads a course", async ({ page }) => {
     await page.reload();
     await expect(area.locator("option:checked")).toHaveText("Alle Bereiche");
     await expect(ownCourse).toBeVisible();
+
+    // A selection made on another day returns to that day.
+    await page.getByRole("navigation", { name: "Tage blättern" }).getByRole("link", { name: "Nächster Tag" }).click();
+    await expect(page).toHaveURL(/datum=/u);
+    const shownDay = new URL(page.url()).searchParams.get("datum");
+    await area.selectOption("area-own");
+    await showArea.click();
+    await expect(page).toHaveURL(new RegExp(`/intern/heute\\?datum=${shownDay}$`, "u"));
+    await expect(area).toHaveValue("area-own");
+    await expect(foreignCourse).toHaveCount(0);
+
+    // On a day with too few courses to offer the selection, the saved area still applies and stays changeable.
+    await page.goto("/intern/heute?datum=2020-01-01");
+    await expect(area).toHaveValue("area-own");
+    await expect(page.getByText("Im Bereich Eigener Bereich studiert an diesem Tag kein Kurs.")).toBeVisible();
+    await area.selectOption({ label: "Alle Bereiche" });
+    await showArea.click();
+    await expect(page).toHaveURL(/datum=2020-01-01$/u);
+    await expect(area).toHaveCount(0);
+    await page.goto(`/intern/heute?datum=${shownDay}`);
+    await expect(foreignCourse).toBeVisible();
+
+    /* A choice left unsubmitted does not outlast a change of day. Here the day before has no option for it any more:
+       the field must fall back to the saved area, not to „Alle Bereiche“ while the list stays filtered. */
+    await page.goto("/intern/heute?datum=2026-10-01");
+    await area.selectOption("area-foreign");
+    await showArea.click();
+    await expect(ownCourse).toHaveCount(0);
+    await area.selectOption("area-own");
+    await page.getByRole("navigation", { name: "Tage blättern" }).getByRole("link", { name: "Vorheriger Tag" }).click();
+    await expect(page).toHaveURL(/datum=2026-09-30$/u);
+    await expect(area).toHaveValue("area-foreign");
+    await area.selectOption({ label: "Alle Bereiche" });
+    await showArea.click();
+    await expect(page).toHaveURL(/datum=2026-09-30$/u);
   });
 
   await page.goto("/intern/kurse/e2e-course");
@@ -436,13 +476,21 @@ test("adopts the progression of an existing course into a new one", async ({ pag
   await expect(page.getByText("Planungsstand ist vollständig.")).toBeVisible();
 });
 
+/** The calendar day the given number of days after a `JJJJ-MM-TT` day. */
+function shiftDay(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 /* The day page and the overview are asserted here rather than in tests of their own: every sign-in beyond the rate
    limit costs the suite a waited-out window. This test already signs in as the editor, and what both pages show it —
    the own areas and nothing beyond them — is the same boundary its remaining steps read from the other end. */
 test("opens on the own areas and keeps foreign courses read-only, confirming with the keyboard", async ({ page }) => {
   await signIn(page, "editor@test.invalid");
   await expect(page.getByRole("heading", { level: 1, name: "Heute" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Heute" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Interner Bereich" }).getByRole("link", { name: "Heute" }))
+    .toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("combobox", { name: "Bereich", exact: true })).toHaveCount(0);
   const dayRow = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: /^TIF26/u }) });
   await expect(dayRow.getByRole("link")).toHaveAttribute("href", "/intern/kurse/e2e-course?kalender=woche");
@@ -450,6 +498,44 @@ test("opens on the own areas and keeps foreign courses read-only, confirming wit
      leaving the suite — what is asserted is that the row resolves rather than staying on its loading line. */
   await expect(dayRow.getByText("Kein Vorlesungskalender gefunden.")).toBeVisible();
   await expect(page.getByText("FRM26E2E")).toHaveCount(0);
+
+  await test.step("page through the days and come back to today", async () => {
+    const days = page.getByRole("navigation", { name: "Tage blättern" });
+    await days.getByRole("link", { name: "Nächster Tag" }).click();
+    await expect(page).toHaveURL(/\/intern\/heute\?datum=\d{4}-\d{2}-\d{2}$/u);
+    const tomorrow = new URL(page.url()).searchParams.get("datum")!;
+    await expect(page.getByRole("heading", { level: 1, name: "Morgen" })).toBeVisible();
+    await expect(page).toHaveTitle(/^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), /u);
+    await expect(dayRow.getByRole("link")).toHaveAttribute("href", `/intern/kurse/e2e-course?kalender=woche&datum=${tomorrow}`);
+    await expect(dayRow.getByText("Kein Vorlesungskalender gefunden.")).toBeVisible();
+
+    // The arrow keys page as the links do, once the page has taken over in the browser.
+    await page.keyboard.press("ArrowRight");
+    await expect(page).toHaveURL(new RegExp(`datum=${shiftDay(tomorrow, 1)}$`, "u"));
+    await page.keyboard.press("ArrowLeft");
+    await expect(page).toHaveURL(new RegExp(`datum=${tomorrow}$`, "u"));
+    await page.keyboard.press("ArrowLeft");
+    await expect(page).toHaveURL(/\/intern\/heute$/u);
+    await expect(page.getByRole("heading", { level: 1, name: "Heute" })).toBeVisible();
+
+    await days.getByRole("link", { name: "Vorheriger Tag" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Gestern" })).toBeVisible();
+    await days.getByRole("link", { name: "Heute" }).click();
+    await expect(page).toHaveURL(/\/intern\/heute$/u);
+
+    // Today asked for by its date has the one address without it, as has a date that is none.
+    await page.goto(`/intern/heute?datum=${shiftDay(tomorrow, -1)}`);
+    await expect(page).toHaveURL(/\/intern\/heute$/u);
+    for (const query of ["datum=2027-02-30", "datum=", `datum=${tomorrow}&datum=${tomorrow}`]) {
+      await page.goto(`/intern/heute?${query}`);
+      await expect(page).toHaveURL(/\/intern\/heute$/u);
+    }
+
+    // The last day the date format can name has no next one to offer.
+    await page.goto("/intern/heute?datum=9999-12-31");
+    await expect(days.getByRole("link", { name: "Vorheriger Tag" })).toBeVisible();
+    await expect(days.getByRole("link", { name: "Nächster Tag" })).toHaveCount(0);
+  });
 
   await page.getByRole("link", { name: "Übersicht" }).first().click();
   await expect(page).toHaveURL(/\/intern$/u);
