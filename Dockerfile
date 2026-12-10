@@ -6,7 +6,10 @@ FROM base AS deps
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+# npm ci ignores better-sqlite3's "gypfile": false and runs node-gyp anyway.
+# Its binding.gyp then compiles nothing because the package ships a prebuilt
+# binary, but node-gyp still needs Python to get that far.
+RUN npm ci --ignore-scripts
 
 FROM base AS builder
 WORKDIR /app
