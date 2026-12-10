@@ -2,10 +2,11 @@
 
 import { useShortcut } from "@ui-sdk/react/shortcuts";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 // A step is missing only where the date format ends, at 0000-01-01 and 9999-12-31.
-type DayNavigationProps = { previousHref: string | null; todayHref: string; nextHref: string | null };
+type DayNavigationProps = { previousHref: string | null; todayHref: string; nextHref: string | null; children?: ReactNode };
 
 /* Where the arrows already mean something they stay there: in a form control, such as the options of the area
    selector, in an open dialog, such as the details of a grid entry, which scroll, and in a focused region that scrolls
@@ -31,10 +32,11 @@ function DayStep({ href, keys, label }: { href: string; keys: "ArrowLeft" | "Arr
   </Link>;
 }
 
-export function DayNavigation({ previousHref, todayHref, nextHref }: DayNavigationProps) {
+export function DayNavigation({ previousHref, todayHref, nextHref, children }: DayNavigationProps) {
   return <nav className="day-navigation" aria-label="Tage blättern">
     {previousHref ? <DayStep href={previousHref} keys="ArrowLeft" label="Vorheriger Tag" /> : null}
     <Link href={todayHref}>Heute</Link>
     {nextHref ? <DayStep href={nextHref} keys="ArrowRight" label="Nächster Tag" /> : null}
+    {children}
   </nav>;
 }

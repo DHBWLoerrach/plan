@@ -274,6 +274,8 @@ test("edits, publishes and publicly reads a course", async ({ page }) => {
   await expect(page.getByText("Die Kursangaben wurden gespeichert.")).toBeVisible();
   await page.getByRole("button", { name: "Kurs veröffentlichen" }).click();
   await page.getByRole("button", { name: "Jetzt veröffentlichen" }).click();
+  // The public search reads what is published, so it is opened only once the publication has been stored.
+  await expect(page.getByRole("button", { name: "Veröffentlichung zurücknehmen" })).toBeVisible();
 
   await page.goto("/");
   await page.getByRole("combobox", { name: "Studiengang oder Kurs suchen" }).fill("TIF26");
@@ -531,8 +533,10 @@ test("opens on the own areas and keeps foreign courses read-only, confirming wit
       await expect(page).toHaveURL(/\/intern\/heute$/u);
     }
 
-    // The last day the date format can name has no next one to offer.
-    await page.goto("/intern/heute?datum=9999-12-31");
+    // The page reaches to the end of 2199: past it there is no next day to offer, and a later day is none.
+    await page.goto("/intern/heute?datum=2200-01-01");
+    await expect(page).toHaveURL(/\/intern\/heute$/u);
+    await page.goto("/intern/heute?datum=2199-12-31");
     await expect(days.getByRole("link", { name: "Vorheriger Tag" })).toBeVisible();
     await expect(days.getByRole("link", { name: "Nächster Tag" })).toHaveCount(0);
   });
@@ -569,6 +573,54 @@ test("opens on the own areas and keeps foreign courses read-only, confirming wit
     // The list has one address, the one without a view.
     await page.goto("/intern/heute?ansicht=liste");
     await expect(page).toHaveURL(/\/intern\/heute$/u);
+  });
+
+  await test.step("go to a day typed or chosen from the calendar, keeping the view", async () => {
+    await page.goto("/intern/heute?ansicht=raster");
+    const field = page.getByLabel("Datum", { exact: true });
+    await field.fill("15.01.2020");
+    await field.press("Enter");
+    await expect(page).toHaveURL(/\/intern\/heute\?datum=2020-01-15&ansicht=raster$/u);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mittwoch, 15. Januar 2020");
+    await expect(field).toHaveValue("15.01.2020");
+
+    // A day outside the page's range stays where it is and says which days it takes.
+    await field.fill("01.01.2200");
+    await field.press("Enter");
+    await expect(field).toHaveAccessibleDescription("Bitte ein Datum im Format TT.MM.JJJJ zwischen dem 01.01.1900 und dem 31.12.2199 eingeben.");
+    await expect(page.getByText("Bitte ein Datum im Format TT.MM.JJJJ", { exact: false }).first()).toBeVisible();
+    await expect(page).toHaveURL(/datum=2020-01-15&/u);
+    await field.fill("15.01.2020");
+
+    await page.getByRole("button", { name: "Kalender" }).press("Enter");
+    const calendar = page.getByRole("dialog", { name: "Tag wählen" });
+    await expect(calendar.getByRole("heading", { name: "Januar 2020" })).toBeVisible();
+    await expect(calendar.getByRole("gridcell", { name: "Mittwoch, 15. Januar 2020" })).toBeFocused();
+    // In the calendar the arrows move between its days; the page stays on its day until one is picked.
+    await page.keyboard.press("ArrowRight");
+    await expect(calendar.getByRole("gridcell", { name: "Donnerstag, 16. Januar 2020" })).toBeFocused();
+    await expect(page).toHaveURL(/datum=2020-01-15&/u);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/intern\/heute\?datum=2020-01-16&ansicht=raster$/u);
+    await expect(calendar).toHaveCount(0);
+
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ ...viewport, width: 390 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    // A window too low for the calendar keeps it inside, scrolling, with the focused day in view.
+    await page.setViewportSize({ width: 640, height: 260 });
+    await page.getByRole("button", { name: "Kalender" }).scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Kalender" }).press("Enter");
+    const low = page.getByRole("dialog", { name: "Tag wählen" });
+    const lowBox = (await low.boundingBox())!;
+    expect(lowBox.y + lowBox.height).toBeLessThanOrEqual(260);
+    await page.keyboard.press("PageDown");
+    await page.keyboard.press("End");
+    await expect(low.getByRole("gridcell", { name: "Sonntag, 16. Februar 2020" })).toBeFocused();
+    await expect(low.getByRole("gridcell", { name: "Sonntag, 16. Februar 2020" })).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await page.setViewportSize(viewport);
   });
 
   await page.getByRole("link", { name: "Übersicht" }).first().click();

@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { courseListData, findInternalCourse, managedCourseAreaCounts, overviewPrograms, programOptions, studyingPrograms, type CourseListFilters } from "@/app/intern/kurse/data";
+import { courseListData, findInternalCourse, managedCourseAreaCounts, overviewPrograms, programOptions, studyPeriodsBetween, studyingPrograms, type CourseListFilters } from "@/app/intern/kurse/data";
 import { coursePlanData } from "@/lib/services/internal-course-plan";
 import { applySchema } from "@/test/schema";
 
@@ -274,6 +274,25 @@ describe("studyingPrograms", () => {
     expect(codes(admin, "2027-10-01")).toEqual(["TIF26A", "TIF27A", "WWI27A"]);
     expect(codes(admin, "2027-10-01", "area-wirtschaft")).toEqual(["WWI27A"]);
     expect(codes(editor, "2027-10-01", "area-wirtschaft")).toEqual([]);
+  });
+});
+
+describe("studyPeriodsBetween", () => {
+  /* The day picker marks a month at once: every course of the own areas studying on any of its days, each with its
+     study period, so that a day is marked only for the courses that study on it. */
+  it("keeps the courses of the own areas whose study period touches the days", () => {
+    const sqlite = database();
+    addEarlierCourse(sqlite);
+    const codes = (account: typeof editor | typeof admin, from: string, to: string, areaId?: string) =>
+      studyPeriodsBetween(sqlite, account, from, to, areaId).map((period) => period.code).toSorted();
+
+    expect(studyPeriodsBetween(sqlite, editor, "2026-09-25", "2026-10-01")).toEqual(expect.arrayContaining([
+      { code: "TIF26A", studyStart: "2026-10-01", studyEnd: "2029-09-30" },
+    ]));
+    expect(codes(editor, "2026-09-25", "2026-09-30")).toEqual(["TIF25A"]);
+    expect(codes(editor, "2027-09-26", "2027-10-06")).toEqual(["TIF25A", "TIF26A"]);
+    expect(codes(admin, "2027-09-26", "2027-10-06")).toEqual(["TIF25A", "TIF26A", "WWI27A"]);
+    expect(codes(admin, "2027-09-26", "2027-10-06", "area-wirtschaft")).toEqual(["WWI27A"]);
   });
 });
 

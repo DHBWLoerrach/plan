@@ -12,9 +12,11 @@ chronologische Liste sind direkt adressierbare Ansichten desselben externen Feed
 Nach der Anmeldung öffnet die Seite **Tagesplan** (`/intern/heute`): Sie zeigt für jeden
 Kurs der eigenen Bereiche, dessen Studienzeitraum den heutigen Tag umfasst, die
 Kalendertermine des Tages aus demselben Feed. Sie blättert tageweise vor und zurück
-(`/intern/heute?datum=JJJJ-MM-TT`) und zeigt dann die Kurse, die an diesem Tag studieren. Ein solcher
+(`/intern/heute?datum=JJJJ-MM-TT`, von 1900 bis 2199) und zeigt dann die Kurse, die an diesem Tag studieren. Ein solcher
 Link führt auch über die Anmeldung hinweg zu seinem Tag, und ein gewählter Bereich gilt
 an jedem Tag, auch wenn zu wenige Kurse studieren, um die Auswahl sonst anzubieten.
+Jeder andere Tag lässt sich als Datum eintippen oder im Kalender wählen, der die Tage mit
+Kalenderterminen im gewählten Bereich oder den eigenen Bereichen markiert.
 Neben der Liste zeigt das Raster (`?ansicht=raster`) die Kurse als Zeilen über den
 Stunden von 7 bis 20 Uhr, am heutigen Tag mit einer Linie für „jetzt“; jeder Termin
 öffnet dort seine Details mit Ort, Online-Raum und Beschreibung.

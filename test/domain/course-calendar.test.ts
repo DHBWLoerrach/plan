@@ -5,15 +5,18 @@ import {
   calendarLocationParts,
   calendarEventPlacements,
   calendarEventsForView,
+  calendarEventDateTimeOnDay,
   calendarEventTimeOnDay,
   calendarMonthDays,
   calendarWeekDays,
   courseCalendarView,
+  eventsDuringCalendarDay,
   eventsOnCalendarDay,
   normalizeCalendarAnchor,
   parseCourseCalendar,
   calendarGroups,
   dayGridRow,
+  daysWithCourseEvents,
 } from "@/lib/domain/course-calendar";
 
 const calendar = (events: string) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${events}\r\nEND:VCALENDAR\r\n`;
@@ -236,7 +239,7 @@ describe("dayGridRow", () => {
   const hour = 1 / 13;
 
   it("places entries by their clock times and stacks overlapping ones in lanes", () => {
-    const { entries, lanes } = dayGridRow([timed("a", "09:45", "17:00"), timed("b", "16:00", "18:30"), timed("c", "08:00", "09:00")]);
+    const { entries, lanes } = dayGridRow([timed("a", "09:45", "17:00"), timed("b", "16:00", "18:30"), timed("c", "08:00", "09:00")], "2026-12-10");
     expect(lanes).toBe(2);
     expect(entries.map(({ event, lane }) => [event.uid, lane])).toEqual([["c", 0], ["a", 0], ["b", 1]]);
     const [first] = entries;
@@ -245,7 +248,7 @@ describe("dayGridRow", () => {
   });
 
   it("cuts entries at the edges of the grid and says so", () => {
-    const { entries } = dayGridRow([timed("early", "06:00", "08:00"), timed("late", "19:00", "21:00")]);
+    const { entries } = dayGridRow([timed("early", "06:00", "08:00"), timed("late", "19:00", "21:00")], "2026-12-10");
     expect(entries.map(({ start, end, startsEarlier, endsLater }) => ({ start, end, startsEarlier, endsLater }))).toEqual([
       { start: 0, end: expect.closeTo(hour), startsEarlier: true, endsLater: false },
       { start: expect.closeTo(12 * hour), end: 1, startsEarlier: false, endsLater: true },
@@ -253,23 +256,23 @@ describe("dayGridRow", () => {
   });
 
   it("keeps an entry wholly outside the grid visible at the nearer edge", () => {
-    const { entries } = dayGridRow([timed("evening", "20:30", "21:30")]);
+    const { entries } = dayGridRow([timed("evening", "20:30", "21:30")], "2026-12-10");
     expect(entries[0].end).toBe(1);
     expect(entries[0].start).toBeCloseTo(1 - 30 / (13 * 60));
     expect(entries[0].endsLater).toBe(true);
   });
 
   it("stacks separate entries that end up drawn on the same stretch", () => {
-    const outside = dayGridRow([timed("five", "05:00", "05:30"), timed("six", "06:00", "06:30")]);
+    const outside = dayGridRow([timed("five", "05:00", "05:30"), timed("six", "06:00", "06:30")], "2026-12-10");
     expect(outside.lanes).toBe(2);
     expect(outside.entries.map(({ event, lane }) => [event.uid, lane])).toEqual([["five", 0], ["six", 1]]);
 
-    const short = dayGridRow([timed("first", "10:00", "10:05"), timed("second", "10:10", "10:15"), timed("later", "10:30", "10:40")]);
+    const short = dayGridRow([timed("first", "10:00", "10:05"), timed("second", "10:10", "10:15"), timed("later", "10:30", "10:40")], "2026-12-10");
     expect(short.entries.map(({ event, lane }) => [event.uid, lane])).toEqual([["first", 0], ["second", 1], ["later", 0]]);
   });
 
   it("keeps the entries in order of their real times when the minimum width moves them at the edge", () => {
-    const { entries } = dayGridRow([timed("short", "19:45", "19:47"), timed("earlier", "19:31", "19:42")]);
+    const { entries } = dayGridRow([timed("short", "19:45", "19:47"), timed("earlier", "19:31", "19:42")], "2026-12-10");
     expect(entries.map(({ event, lane, start, end }) => [event.uid, lane, start, end])).toEqual([
       ["earlier", 0, expect.closeTo(1 - 30 / (13 * 60)), 1],
       ["short", 1, expect.closeTo(1 - 30 / (13 * 60)), 1],
@@ -278,8 +281,92 @@ describe("dayGridRow", () => {
 
   it("gives every all-day entry a full lane above the timed ones", () => {
     const allDay = { ...timed("holiday", "00:00", "00:00"), end: "2026-12-11T00:00:00.000Z", allDay: true };
-    const { entries, lanes } = dayGridRow([timed("a", "10:00", "11:00"), allDay]);
+    const { entries, lanes } = dayGridRow([timed("a", "10:00", "11:00"), allDay], "2026-12-10");
     expect(lanes).toBe(2);
     expect(entries.map(({ event, lane, start, end }) => [event.uid, lane, start, end])).toEqual([["holiday", 0, 0, 1], ["a", 1, expect.closeTo(3 * hour), expect.closeTo(4 * hour)]]);
+  });
+});
+
+describe("daysWithCourseEvents", () => {
+  const event = (start: string, end: string, allDay = false) =>
+    ({ uid: start, title: start, start: `${start}:00.000Z`, end: `${end}:00.000Z`, location: "", description: "", allDay });
+
+  it("marks the days on which a course has an entry while it studies, as the day page shows them", () => {
+    const studying = { studyStart: "2026-12-02", studyEnd: "2026-12-31", events: [
+      event("2026-12-01T09:00", "2026-12-01T12:00"),
+      event("2026-12-03T09:00", "2026-12-03T12:00"),
+      event("2026-12-05T00:00", "2026-12-06T00:00", true),
+    ] };
+    const elsewhere = { studyStart: "2026-12-07", studyEnd: "2026-12-07", events: [event("2026-12-07T13:00", "2026-12-07T14:00")] };
+    expect(daysWithCourseEvents([studying, elsewhere], "2026-11-30", "2026-12-08")).toEqual(["2026-12-03", "2026-12-05", "2026-12-06", "2026-12-07"]);
+    expect(daysWithCourseEvents([], "2026-11-30", "2026-12-08")).toEqual([]);
+  });
+});
+
+describe("entries running overnight", () => {
+  const at = (uid: string, start: string, end: string) =>
+    ({ uid, title: uid, start: `${start}:00.000Z`, end: `${end}:00.000Z`, location: "", description: "", allDay: false });
+  const overnight = at("exam", "2026-12-10T22:00", "2026-12-11T02:00");
+  const toMidnight = at("party", "2026-12-10T20:00", "2026-12-11T00:00");
+  const throughDay = at("fair", "2026-12-10T08:00", "2026-12-12T18:00");
+
+  it("belong to every day they run on, on the day page", () => {
+    const events = [overnight, toMidnight, throughDay];
+    expect(eventsDuringCalendarDay(events, "2026-12-10").map((event) => event.uid)).toEqual(["exam", "party", "fair"]);
+    expect(eventsDuringCalendarDay(events, "2026-12-11").map((event) => event.uid)).toEqual(["exam", "fair"]);
+    expect(eventsDuringCalendarDay(events, "2026-12-12").map((event) => event.uid)).toEqual(["fair"]);
+    expect(eventsDuringCalendarDay(events, "2026-12-13")).toEqual([]);
+    // The course calendar keeps listing them under the day they begin only.
+    expect(eventsOnCalendarDay(events, "2026-12-11")).toEqual([]);
+  });
+
+  it("run on into the next day even when they end seconds after its midnight", () => {
+    const late = { ...overnight, start: "2026-12-10T23:00:00.000Z", end: "2026-12-11T00:00:30.000Z" };
+    expect(eventsDuringCalendarDay([late], "2026-12-11")).toEqual([late]);
+    expect(calendarEventDateTimeOnDay(late, "2026-12-11")).toBe("2026-12-11T00:00:30");
+    expect(calendarEventTimeOnDay(late, "2026-12-11")).toBe("bis 00:00:30");
+    expect(calendarEventTimeOnDay(late, "2026-12-10")).toBe("23:00–00:00:30");
+    expect(calendarEventDateTimeOnDay({ ...late, start: "2026-12-11T09:00:15.000Z" }, "2026-12-11")).toBe("2026-12-11T09:00:15");
+    // The seconds come from the feed itself.
+    const [parsed] = parseCourseCalendar(calendar("BEGIN:VEVENT\r\nUID:late\r\nSUMMARY:Spät\r\nDTSTART:20261210T220000Z\r\nDTEND:20261210T230030Z\r\nEND:VEVENT"));
+    expect(calendarEventDateTimeOnDay(parsed, "2026-12-11")).toBe("2026-12-11T00:00:30");
+    expect(daysWithCourseEvents([{ studyStart: "2026-10-01", studyEnd: "2029-09-30", events: [late] }], "2026-12-11", "2026-12-11"))
+      .toEqual(["2026-12-11"]);
+  });
+
+  it("say how they run on a later day", () => {
+    expect(calendarEventTimeOnDay(overnight, "2026-12-10")).toBe("22:00–02:00");
+    expect(calendarEventTimeOnDay(overnight, "2026-12-11")).toBe("bis 02:00");
+    expect(calendarEventTimeOnDay(throughDay, "2026-12-11")).toBe("ganztägig");
+    expect(calendarEventTimeOnDay(throughDay, "2026-12-12")).toBe("bis 18:00");
+  });
+
+  // What the time element says by machine is what it shows: the start, the end it runs until, or the day it fills.
+  it("give the moment their time names", () => {
+    expect(calendarEventDateTimeOnDay(overnight, "2026-12-10")).toBe("2026-12-10T22:00");
+    expect(calendarEventDateTimeOnDay(overnight, "2026-12-11")).toBe("2026-12-11T02:00");
+    expect(calendarEventDateTimeOnDay(throughDay, "2026-12-11")).toBe("2026-12-11");
+    expect(calendarEventDateTimeOnDay({ ...overnight, allDay: true }, "2026-12-10")).toBe("2026-12-10");
+  });
+
+  it("run to the edge of the grid on the day they begin and from it on the next", () => {
+    const evening = dayGridRow([overnight], "2026-12-10").entries[0];
+    expect(evening).toMatchObject({ end: 1, startsEarlier: false, endsLater: true });
+    expect(evening.start).toBeCloseTo(1 - 30 / (13 * 60));
+    const morning = dayGridRow([overnight], "2026-12-11").entries[0];
+    expect(morning).toMatchObject({ start: 0, startsEarlier: true, endsLater: false });
+    expect(morning.end).toBeCloseTo(30 / (13 * 60));
+  });
+
+  // Past 9999-12-31 the next day is no date at all, so the days are counted rather than compared.
+  it("are marked up to the last day the date format names, and no further", () => {
+    const course = { studyStart: "9999-01-01", studyEnd: "9999-12-31", events: [at("last", "9999-12-31T09:00", "9999-12-31T10:00")] };
+    expect(daysWithCourseEvents([course], "9999-12-30", "9999-12-31")).toEqual(["9999-12-31"]);
+    expect(daysWithCourseEvents([], "9999-12-30", "9999-12-31")).toEqual([]);
+  });
+
+  it("mark the days they run on", () => {
+    const course = { studyStart: "2026-10-01", studyEnd: "2029-09-30", events: [overnight] };
+    expect(daysWithCourseEvents([course], "2026-12-09", "2026-12-12")).toEqual(["2026-12-10", "2026-12-11"]);
   });
 });

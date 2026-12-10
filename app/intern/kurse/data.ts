@@ -144,6 +144,17 @@ export function studyingPrograms(sqlite: Database.Database, account: AccountScop
   return ownAreaPrograms(sqlite, account, today, true, areaId);
 }
 
+/** The study periods of the account's courses, or of one area's, that overlap the days from `from` to `to`. */
+export function studyPeriodsBetween(sqlite: Database.Database, account: AccountScope, from: string, to: string, areaId?: string):
+  { code: string; studyStart: string; studyEnd: string }[] {
+  return sqlite.prepare(`SELECT course.code, course.study_start AS studyStart, course.study_end AS studyEnd
+    FROM courses course JOIN programs program ON program.id = course.program_id
+    WHERE ${managedAreaCondition} AND course.study_start <= @to AND course.study_end >= @from
+      AND (@areaId IS NULL OR program.area_id = @areaId)`)
+    .all({ systemAdmin: Number(account.systemAdmin), accountId: account.id, from, to, areaId: areaId ?? null }) as
+    { code: string; studyStart: string; studyEnd: string }[];
+}
+
 function ownAreaPrograms(sqlite: Database.Database, account: AccountScope, today: string, studyingOnly: boolean, areaId?: string): OverviewProgram[] {
   const scope = { systemAdmin: Number(account.systemAdmin), accountId: account.id, studyingOn: studyingOnly ? today : null, areaId: areaId ?? null };
   const where = `WHERE ${managedAreaCondition} AND ${studyPeriodCondition}

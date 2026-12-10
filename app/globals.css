@@ -509,7 +509,7 @@ p[role="status"] { margin: 0; color: var(--success); }
    for the day on the right. Courses without entries keep their row, so a course in its practice phase is seen to have
    none rather than missing from the list. Below the width where both columns fit, the entries move under the course. */
 .today > .course-overview__header { flex-wrap: wrap; margin-bottom: 1.4rem; }
-.day-navigation { display: flex; flex-wrap: wrap; gap: .35rem; }
+.day-navigation { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .35rem; }
 .day-navigation a { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: .45rem .75rem; border: 1px solid var(--field-border); background: #fff; color: var(--ink); font-weight: 700; text-decoration: none; }
 .day-navigation a:hover { background: var(--surface); }
 .day-navigation kbd { color: var(--gray); font: inherit; font-size: .8rem; font-weight: 400; }
@@ -545,6 +545,41 @@ p[role="status"] { margin: 0; color: var(--success); }
 .day-grid-details__course { color: var(--red); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .day-grid-details__location, .day-grid-details__description { margin: .4rem 0 0; color: var(--gray); overflow-wrap: break-word; }
 .day-grid-details__description { white-space: pre-line; }
+.day-picker { display: inline-flex; align-items: flex-start; gap: .45rem; }
+.day-picker > label { display: inline-flex; align-items: center; min-height: 2.5rem; font-size: .9rem; font-weight: 700; }
+.day-picker [data-slot="date-picker"] { display: flex; flex-wrap: wrap; gap: .45rem; }
+/* Below field and button and no wider than both together: the message must not widen the navigation it sits in. */
+.day-picker__error { order: 1; flex: 1 0 100%; width: 0; min-width: 100%; color: var(--error); font-size: .85rem; font-weight: 700; }
+.day-picker__input { width: 8rem; min-height: 2.5rem; padding: .45rem .6rem; font-variant-numeric: tabular-nums; }
+.day-picker__input[data-invalid] { border-color: var(--error); }
+.day-picker__trigger, .day-picker__step { min-height: 2.5rem; padding: .45rem .75rem; border: 1px solid var(--field-border); background: #fff; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.day-picker__trigger:hover, .day-picker__trigger[data-open], .day-picker__step:hover { background: var(--surface); }
+.day-picker__content { box-sizing: border-box; width: max-content; max-width: calc(100vw - 2rem); max-height: var(--available-height, none); overflow: auto; margin: 0; padding: .8rem; border: 1px solid var(--field-border); background: #fff; color: var(--ink); box-shadow: 0 6px 16px rgb(0 0 0 / .12); }
+.day-picker__header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.day-picker__heading { margin: 0; font-size: 1rem; font-weight: 700; }
+.day-picker__step { width: 2.5rem; padding: 0; font-size: 1.3rem; line-height: 1; }
+.day-picker__step[data-disabled] { color: var(--gray); cursor: default; }
+.day-picker__grid { border-collapse: collapse; }
+.day-picker__grid th { width: 2.5rem; padding: 0 0 .3rem; color: var(--gray); font-size: .78rem; font-weight: 700; text-align: center; }
+.day-picker__day { position: relative; width: 2.5rem; height: 2.5rem; padding: 0; font-variant-numeric: tabular-nums; text-align: center; vertical-align: middle; cursor: pointer; }
+.day-picker__day:hover { background: var(--surface); }
+.day-picker__day[data-outside] { color: var(--gray); }
+.day-picker__day[data-today] { font-weight: 800; box-shadow: inset 0 0 0 1px var(--field-border); }
+.day-picker__day[data-selected] { background: var(--ink); color: #fff; }
+.day-picker__day:focus-visible { z-index: 1; outline: 3px solid #1a1a1a; outline-offset: 1px; }
+/* A dot below the number marks a day with calendar entries; the day's description says so too. */
+.day-picker__day[data-marked]::after, .day-picker__mark { content: ""; width: .35rem; height: .35rem; border-radius: 50%; background: var(--red); }
+.day-picker__day[data-marked]::after { position: absolute; bottom: .3rem; left: 50%; translate: -50% 0; }
+.day-picker__day[data-selected][data-marked]::after { background: #fff; }
+.day-picker__legend, .day-picker__status { max-width: 17.5rem; margin: .6rem 0 0; color: var(--gray); font-size: .8rem; }
+.day-picker__legend { display: flex; align-items: baseline; gap: .45rem; }
+.day-picker__mark { flex: none; display: inline-block; translate: 0 -.1rem; }
+.day-picker__status:empty { margin: 0; }
+@media (forced-colors: active) {
+  .day-picker__day[data-selected] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .day-picker__day[data-marked]::after, .day-picker__mark { forced-color-adjust: none; background: CanvasText; }
+  .day-picker__day[data-selected][data-marked]::after { background: HighlightText; }
+}
 /* Below the sticky course column, above the entries: the line passes behind the course names when the grid scrolls. */
 .day-grid__now { position: absolute; top: 0; bottom: 0; left: calc(var(--day-grid-label) + (100% - var(--day-grid-label)) * var(--day-grid-now)); z-index: 1; border-left: 2px solid #1a1a1a; translate: -1px 0; pointer-events: none; }
 .day-grid__now span { position: absolute; top: .25rem; left: 0; padding: 0 .3rem; background: #1a1a1a; color: #fff; font-size: .7rem; font-weight: 700; line-height: 1.2rem; }

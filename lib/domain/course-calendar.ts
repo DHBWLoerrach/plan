@@ -1,4 +1,4 @@
-import { isCalendarDay, plusDays, weekdayIndex } from "@/lib/domain/calendar-day";
+import { inclusiveDays, isCalendarDay, plusDays, weekdayIndex } from "@/lib/domain/calendar-day";
 
 /** One current teaching entry read from the external calendar of a course. Dates encode Berlin wall time in UTC fields. */
 export type CalendarEvent = {
@@ -140,12 +140,57 @@ export function eventsOnCalendarDay(events: CalendarEvent[], day: string): Calen
 }
 
 /**
- * When an entry runs on the one day it is listed under: its clock times, or „ganztägig“ for an all-day entry, which
- * fills that day whether or not it began before it. The times are read straight off the stored wall time, so no
- * time zone is involved in writing them.
+ * Every entry that runs on a day at all, for the day page: those listed under it, and timed ones that began on an
+ * earlier day and run past its midnight, such as an exam overnight. The course calendar lists an entry under the day
+ * it begins only, so that a week does not show it twice.
  */
-export function calendarEventTimeOnDay(event: CalendarEvent): string {
-  return event.allDay ? "ganztägig" : `${event.start.slice(11, 16)}–${event.end.slice(11, 16)}`;
+export function eventsDuringCalendarDay(events: CalendarEvent[], day: string): CalendarEvent[] {
+  // Compared whole, seconds included: an entry ending at 00:00:30 still runs on into the day.
+  const midnight = `${day}T00:00:00.000Z`;
+  return events.filter((event) => event.allDay
+    ? event.start.slice(0, 10) <= day && day <= event.end.slice(0, 10)
+    : event.start.slice(0, 10) === day || (event.start < midnight && event.end > midnight));
+}
+
+/** The days from `from` to `to` on which at least one course has a calendar entry while it studies, as the day page
+    would show it. */
+export function daysWithCourseEvents(courses: { studyStart: string; studyEnd: string; events: CalendarEvent[] }[], from: string,
+  to: string): string[] {
+  // Counted rather than compared: past the end of the date format the next day is no date that compares as later.
+  return Array.from({ length: Math.max(inclusiveDays(from, to), 0) }, (_, index) => plusDays(from, index)).filter((day) =>
+    courses.some(({ studyStart, studyEnd, events }) => studyStart <= day && day <= studyEnd && eventsDuringCalendarDay(events, day).length));
+}
+
+/**
+ * When an entry runs on the one day it is listed under: its clock times, or „ganztägig“ for an all-day entry, which
+ * fills that day whether or not it began before it. Given the day, a timed entry that began before it reads as running
+ * until its end on that day, or the whole day where it runs past it too. The times are read straight off the stored
+ * wall time, so no time zone is involved in writing them.
+ */
+export function calendarEventTimeOnDay(event: CalendarEvent, day?: string): string {
+  if (event.allDay) return "ganztägig";
+  if (day && event.start.slice(0, 10) < day) return event.end.slice(0, 10) > day ? "ganztägig" : `bis ${clockTime(event.end)}`;
+  return `${clockTime(event.start)}–${clockTime(event.end)}`;
+}
+
+// To the minute, or to the second where the feed gives one: an entry ending at 00:00:30 does not end at midnight.
+function clockTime(value: string): string {
+  return value.slice(17, 19) === "00" ? value.slice(11, 16) : value.slice(11, 19);
+}
+
+/**
+ * The machine-readable moment `calendarEventTimeOnDay` names on a day. The stored value is Berlin wall time carried
+ * in UTC fields, so its zone marker would be a lie: the local date and time are written without one. An entry that
+ * fills the day is the day alone; one running in from the day before is the moment it ends, which is what it shows.
+ */
+export function calendarEventDateTimeOnDay(event: CalendarEvent, day: string): string {
+  if (event.allDay) return day;
+  if (event.start.slice(0, 10) < day) return event.end.slice(0, 10) > day ? day : localDateTime(event.end);
+  return localDateTime(event.start);
+}
+
+function localDateTime(value: string): string {
+  return `${value.slice(0, 10)}T${clockTime(value)}`;
 }
 
 /** A location as written in the feed, cut into the text around its addresses and the addresses themselves. */
@@ -298,15 +343,16 @@ function clockMinutes(value: string): number {
   return Number(value.slice(11, 13)) * 60 + Number(value.slice(14, 16));
 }
 
-export function dayGridRow(events: CalendarEvent[]): DayGridRow {
+export function dayGridRow(events: CalendarEvent[], day: string): DayGridRow {
   const gridFrom = dayGridHours.from * 60;
   const gridTo = dayGridHours.to * 60;
   const span = gridTo - gridFrom;
   const allDay = events.filter((event) => event.allDay);
   const entries: DayGridEntry[] = allDay.map((event, lane) => ({ event, lane, start: 0, end: 1, startsEarlier: false, endsLater: false }));
   const drawn = events.filter((event) => !event.allDay).map((event) => {
-    const from = clockMinutes(event.start);
-    const to = event.end.slice(0, 10) === event.start.slice(0, 10) ? Math.max(clockMinutes(event.end), from) : minutesPerDay;
+    // An entry running in from the day before starts at midnight, one running on into the next ends there.
+    const from = event.start.slice(0, 10) < day ? 0 : clockMinutes(event.start);
+    const to = event.end.slice(0, 10) > day ? minutesPerDay : Math.max(clockMinutes(event.end), from);
     let start = Math.min(Math.max(from, gridFrom), gridTo);
     let end = Math.min(Math.max(to, gridFrom), gridTo);
     if (end - start < minimumGridMinutes) {

@@ -9,13 +9,14 @@ import { CourseAreaSelector } from "@/components/course-area-selector";
 import { DayGridDetails, DayGridEntry } from "@/components/day-grid-details";
 import { DayGridNow } from "@/components/day-grid-now";
 import { DayNavigation } from "@/components/day-navigation";
+import { DayPicker } from "@/components/day-picker";
 import { DayViewSwitch } from "@/components/day-view-switch";
 import { InternalNav } from "@/components/internal-nav";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
 import { berlinCalendarDay } from "@/lib/domain/calendar-day";
 import { formatLongCalendarDay, relativeDayName } from "@/lib/domain/calendar-format";
-import { calendarDescriptionParts, calendarEventTimeOnDay, dayGridHours, dayGridRow, eventsOnCalendarDay, type CalendarEvent } from "@/lib/domain/course-calendar";
+import { calendarDescriptionParts, calendarEventDateTimeOnDay, calendarEventTimeOnDay, dayGridHours, dayGridRow, eventsDuringCalendarDay } from "@/lib/domain/course-calendar";
 import { getActiveAccount, managesAnyArea } from "@/lib/internal-auth";
 import { readCourseCalendar } from "@/lib/services/course-calendar-feed";
 
@@ -30,14 +31,6 @@ export async function generateMetadata({ searchParams }: PageProps<"/intern/heut
   await connection();
   const day = requestedDay(searchParam(await searchParams, "datum"));
   return { title: day && day !== berlinCalendarDay() ? formatLongCalendarDay(day) : "Tagesplan" };
-}
-
-/**
- * The machine-readable moment an entry begins. The stored value is Berlin wall time carried in UTC fields, so its
- * zone marker would be a lie: the local date and time are written without one, an all-day entry as the day alone.
- */
-function eventDateTime(event: CalendarEvent, day: string): string {
-  return event.allDay ? day : event.start.slice(0, 16);
 }
 
 function EventLocation({ value }: { value: string }) {
@@ -66,7 +59,7 @@ async function readCourseDay({ courseCode, day, dayPhrase, noteClassName }: Cour
   const result = await readCourseCalendar(courseCode);
   if (result.kind === "not-found") return { note: <p className={noteClassName}>Kein Vorlesungskalender gefunden.</p> };
   if (result.kind === "unavailable") return { note: <p className={noteClassName}>Vorlesungskalender zurzeit nicht erreichbar.</p> };
-  const events = eventsOnCalendarDay(result.events, day);
+  const events = eventsDuringCalendarDay(result.events, day);
   if (!events.length) return { note: <p className={noteClassName}>{dayPhrase} keine Kalendertermine.</p> };
   return { events };
 }
@@ -80,7 +73,7 @@ async function CourseDay(props: CourseDayProps) {
   const { note, events } = await readCourseDay(props);
   if (!events) return note;
   return <ol className="today-events">{events.map((event, index) => <li className="today-event" key={`${event.uid}-${event.start}-${index}`}>
-    <time className="today-event__time" dateTime={eventDateTime(event, day)}>{calendarEventTimeOnDay(event)}</time>
+    <time className="today-event__time" dateTime={calendarEventDateTimeOnDay(event, day)}>{calendarEventTimeOnDay(event, day)}</time>
     <div>
       <p className="today-event__title">{event.title}</p>
       <EventLocation value={event.location} />
@@ -98,10 +91,10 @@ async function CourseDayGrid(props: CourseDayProps) {
   const { courseCode, day } = props;
   const { note, events } = await readCourseDay(props);
   if (!events) return note;
-  const { entries, lanes } = dayGridRow(events);
+  const { entries, lanes } = dayGridRow(events, day);
   return <ol className="day-grid__lanes" style={{ "--day-grid-lanes": lanes } as React.CSSProperties}>
     {entries.map(({ event, ...placement }, index) => <DayGridEntry key={`${event.uid}-${event.start}-${index}`} {...placement}
-      details={{ courseCode, time: calendarEventTimeOnDay(event), dateTime: eventDateTime(event, day), title: event.title,
+      details={{ courseCode, time: calendarEventTimeOnDay(event, day), dateTime: calendarEventDateTimeOnDay(event, day), title: event.title,
         location: event.location, description: event.description }} />)}
   </ol>;
 }
@@ -146,7 +139,10 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
           <p className="course-overview__count"><time dateTime={day}>{formatLongCalendarDay(day)}</time></p></div>
         : <div className="course-overview__title"><h1 id="today-heading"><time dateTime={day}>{formatLongCalendarDay(day)}</time></h1></div>}
       <DayNavigation previousHref={previousDay && href({ day: previousDay, view })} todayHref={href({ day: today, view })}
-        nextHref={nextDay && href({ day: nextDay, view })} />
+        nextHref={nextDay && href({ day: nextDay, view })}>
+        {/* Keyed by the area: the marks it has read count the courses of the area it was shown for. */}
+        <DayPicker key={selectedArea?.id ?? ""} day={day} today={today} view={view} area={selectedArea ? { id: selectedArea.id, name: selectedArea.name } : null} />
+      </DayNavigation>
     </header>
     {/* Keyed by the day: a choice left unsubmitted would otherwise outlast the change of day, and where the new day has
         no option for it the field would show „Alle Bereiche“ while the saved area still filters the list. */}

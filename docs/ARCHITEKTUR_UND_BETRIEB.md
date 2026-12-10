@@ -35,10 +35,20 @@ Kalenderansicht oder Kalender-API gehört nicht zur Systemgrenze. Wochen-, Monat
 und Listenansicht tragen Ansicht und Bezugsdatum in der Adresse; die interne Route
 liefert dafür höchstens die Termine des sichtbaren Zeitraums beziehungsweise 200
 kommende Listeneinträge. Die Seite „Tagesplan“ liest die Feeds aller Kurse der eigenen
-Bereiche, die am gezeigten Tag studieren — heute oder dem Tag in `datum` —, parallel und
+Bereiche, die am gezeigten Tag studieren — heute oder dem Tag in `datum`, der zwischen
+1900-01-01 und 2199-12-31 liegen muss —, parallel und
 über denselben Zwischenspeicher, sodass das Blättern innerhalb seiner Gültigkeit keine weiteren Abrufe auslöst; jeder Kurs
 wird für sich nachgeladen, sodass ein langsamer oder nicht erreichbarer Feed nur seine
-eigene Zeile verzögert.
+eigene Zeile verzögert. Ein Termin, der über Mitternacht läuft, erscheint auf der Seite an jedem
+Tag, den er berührt; die Kalenderansichten der Kursseite führen ihn nur an seinem ersten Tag.
+Der Kalender zur Wahl des Tages markiert Tage mit Terminen erst, wenn er einen Monat zeigt,
+nicht schon für ein eingetipptes Datum: Die interne Route `/api/internal/days-with-events?monat=JJJJ-MM&bereich=…`
+liest dafür die Feeds der Kurse, die in diesem Monat und den angrenzenden Kalenderwochen
+studieren, aus demselben Zwischenspeicher und nennt nur die Tage, an denen die Tagesseite
+Termine zeigen würde. Den Bereich bekommt sie als Parameter und prüft ihn gegen die
+eigenen Bereiche, weil das Cookie der Bereichsauswahl nur für `/intern` gilt. Der Browser
+behält die Markierungen eines Monats zehn Minuten, unvollständige — weil ein Feed nicht
+erreichbar war — nur eine Minute, so lange wie der Server einen solchen Feed zurückhält.
 
 Die vorgesehene produktive Basis-URL ist
 `https://plan.apps.szi.dhbw-loerrach.de`. TLS-Terminierung, HSTS und die Weiterleitung an den
