@@ -537,6 +537,40 @@ test("opens on the own areas and keeps foreign courses read-only, confirming wit
     await expect(days.getByRole("link", { name: "Nächster Tag" })).toHaveCount(0);
   });
 
+  await test.step("show the day as a grid and keep it while paging", async () => {
+    await page.goto("/intern/heute");
+    await page.getByRole("navigation", { name: "Ansicht des Tages" }).getByRole("link", { name: "Raster" }).click();
+    await expect(page).toHaveURL(/\/intern\/heute\?ansicht=raster$/u);
+    await expect(page.getByRole("navigation", { name: "Ansicht des Tages" }).getByRole("link", { name: "Raster" }))
+      .toHaveAttribute("aria-current", "page");
+    const grid = page.getByRole("region", { name: "E2E Testinformatik" });
+    const gridRow = grid.getByRole("listitem").filter({ has: page.getByRole("link", { name: /^TIF26/u }) });
+    await expect(gridRow.getByText("Kein Vorlesungskalender gefunden.")).toBeVisible();
+
+    await page.getByRole("navigation", { name: "Tage blättern" }).getByRole("link", { name: "Nächster Tag" }).click();
+    await expect(page).toHaveURL(/\/intern\/heute\?datum=\d{4}-\d{2}-\d{2}&ansicht=raster$/u);
+    await page.getByRole("navigation", { name: "Tage blättern" }).getByRole("link", { name: "Heute" }).click();
+    await expect(page).toHaveURL(/\/intern\/heute\?ansicht=raster$/u);
+
+    // On a narrow screen the grid scrolls sideways, and the arrows scroll it rather than change the day.
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ ...viewport, width: 390 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await grid.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => grid.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    await expect(page).toHaveURL(/\/intern\/heute\?ansicht=raster$/u);
+    // The course column stays in place while the hours scroll past it.
+    await grid.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
+    const label = gridRow.getByRole("link", { name: /^TIF26/u });
+    expect((await label.boundingBox())!.x).toBeLessThan(60);
+    await page.setViewportSize(viewport);
+
+    // The list has one address, the one without a view.
+    await page.goto("/intern/heute?ansicht=liste");
+    await expect(page).toHaveURL(/\/intern\/heute$/u);
+  });
+
   await page.getByRole("link", { name: "Übersicht" }).first().click();
   await expect(page).toHaveURL(/\/intern$/u);
   await expect(page.getByRole("combobox", { name: "Bereich", exact: true })).toHaveCount(0);

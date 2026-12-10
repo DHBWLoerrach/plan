@@ -25,9 +25,11 @@ beforeEach(() => {
 });
 
 describe("selectCourseAreaAction without a session", () => {
-  it("returns to the day the page showed once signed in again", async () => {
+  it("returns to the day and view the page showed once signed in again", async () => {
     await expect(selectCourseAreaAction("today", form({ areaId: "area-own", datum: "2026-10-01" })))
-      .rejects.toThrow("redirect:/intern/anmelden?datum=2026-10-01");
+      .rejects.toThrow(/^redirect:\/intern\/anmelden\?datum=2026-10-01$/u);
+    await expect(selectCourseAreaAction("today", form({ areaId: "area-own", datum: "2026-10-01", ansicht: "raster" })))
+      .rejects.toThrow(/^redirect:\/intern\/anmelden\?datum=2026-10-01&ansicht=raster$/u);
   });
 
   it("carries no date that is none, and none from the overview", async () => {

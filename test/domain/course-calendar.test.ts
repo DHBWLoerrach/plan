@@ -13,6 +13,7 @@ import {
   normalizeCalendarAnchor,
   parseCourseCalendar,
   calendarGroups,
+  dayGridRow,
 } from "@/lib/domain/course-calendar";
 
 const calendar = (events: string) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${events}\r\nEND:VCALENDAR\r\n`;
@@ -225,5 +226,60 @@ describe("calendarLocationParts", () => {
 
   it("never links anything but a web address", () => {
     expect(calendarLocationParts("javascript:alert(1)")).toEqual([{ kind: "text", text: "javascript:alert(1)" }]);
+  });
+});
+
+describe("dayGridRow", () => {
+  const timed = (uid: string, start: string, end: string) =>
+    ({ uid, title: uid, start: `2026-12-10T${start}:00.000Z`, end: `2026-12-10T${end}:00.000Z`, location: "", description: "", allDay: false });
+  // The grid spans 07:00 to 20:00, 13 hours, so an hour is 1/13 of its width.
+  const hour = 1 / 13;
+
+  it("places entries by their clock times and stacks overlapping ones in lanes", () => {
+    const { entries, lanes } = dayGridRow([timed("a", "09:45", "17:00"), timed("b", "16:00", "18:30"), timed("c", "08:00", "09:00")]);
+    expect(lanes).toBe(2);
+    expect(entries.map(({ event, lane }) => [event.uid, lane])).toEqual([["c", 0], ["a", 0], ["b", 1]]);
+    const [first] = entries;
+    expect(first.start).toBeCloseTo(hour);
+    expect(first.end).toBeCloseTo(2 * hour);
+  });
+
+  it("cuts entries at the edges of the grid and says so", () => {
+    const { entries } = dayGridRow([timed("early", "06:00", "08:00"), timed("late", "19:00", "21:00")]);
+    expect(entries.map(({ start, end, startsEarlier, endsLater }) => ({ start, end, startsEarlier, endsLater }))).toEqual([
+      { start: 0, end: expect.closeTo(hour), startsEarlier: true, endsLater: false },
+      { start: expect.closeTo(12 * hour), end: 1, startsEarlier: false, endsLater: true },
+    ]);
+  });
+
+  it("keeps an entry wholly outside the grid visible at the nearer edge", () => {
+    const { entries } = dayGridRow([timed("evening", "20:30", "21:30")]);
+    expect(entries[0].end).toBe(1);
+    expect(entries[0].start).toBeCloseTo(1 - 30 / (13 * 60));
+    expect(entries[0].endsLater).toBe(true);
+  });
+
+  it("stacks separate entries that end up drawn on the same stretch", () => {
+    const outside = dayGridRow([timed("five", "05:00", "05:30"), timed("six", "06:00", "06:30")]);
+    expect(outside.lanes).toBe(2);
+    expect(outside.entries.map(({ event, lane }) => [event.uid, lane])).toEqual([["five", 0], ["six", 1]]);
+
+    const short = dayGridRow([timed("first", "10:00", "10:05"), timed("second", "10:10", "10:15"), timed("later", "10:30", "10:40")]);
+    expect(short.entries.map(({ event, lane }) => [event.uid, lane])).toEqual([["first", 0], ["second", 1], ["later", 0]]);
+  });
+
+  it("keeps the entries in order of their real times when the minimum width moves them at the edge", () => {
+    const { entries } = dayGridRow([timed("short", "19:45", "19:47"), timed("earlier", "19:31", "19:42")]);
+    expect(entries.map(({ event, lane, start, end }) => [event.uid, lane, start, end])).toEqual([
+      ["earlier", 0, expect.closeTo(1 - 30 / (13 * 60)), 1],
+      ["short", 1, expect.closeTo(1 - 30 / (13 * 60)), 1],
+    ]);
+  });
+
+  it("gives every all-day entry a full lane above the timed ones", () => {
+    const allDay = { ...timed("holiday", "00:00", "00:00"), end: "2026-12-11T00:00:00.000Z", allDay: true };
+    const { entries, lanes } = dayGridRow([timed("a", "10:00", "11:00"), allDay]);
+    expect(lanes).toBe(2);
+    expect(entries.map(({ event, lane, start, end }) => [event.uid, lane, start, end])).toEqual([["holiday", 0, 0, 1], ["a", 1, expect.closeTo(3 * hour), expect.closeTo(4 * hour)]]);
   });
 });

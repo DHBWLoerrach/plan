@@ -6,15 +6,16 @@ import { SiteShell } from "@/components/site-shell";
 import { berlinCalendarDay } from "@/lib/domain/calendar-day";
 import { getActiveAccount } from "@/lib/internal-auth";
 
-import { dayPageHref, requestedDay } from "../heute/day-address";
+import { dayPageHref, requestedDay, requestedView } from "../heute/day-address";
 import { searchParam } from "../search-params";
 
 export default async function SignInPage({ searchParams }: PageProps<"/intern/anmelden">) {
   await connection();
   const raw = await searchParams;
-  // Only a valid day is carried through: the destination is built here, never taken from the address as it stands.
-  const day = requestedDay(searchParam(raw, "datum"));
-  const destination = day ? dayPageHref(day, berlinCalendarDay()) : "/intern/heute";
+  // Only a valid day and view are carried through: the destination is built here, never taken from the address as it
+  // stands.
+  const today = berlinCalendarDay();
+  const destination = dayPageHref({ day: requestedDay(searchParam(raw, "datum")) ?? today, view: requestedView(searchParam(raw, "ansicht")) }, today);
   // A valid session belongs in the internal area, not in front of the sign-in form again — whoever returns from the
   // public pages stays signed in.
   if (await getActiveAccount()) redirect(destination);

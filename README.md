@@ -15,6 +15,9 @@ Kalendertermine des Tages aus demselben Feed. Sie blättert tageweise vor und zu
 (`/intern/heute?datum=JJJJ-MM-TT`) und zeigt dann die Kurse, die an diesem Tag studieren. Ein solcher
 Link führt auch über die Anmeldung hinweg zu seinem Tag, und ein gewählter Bereich gilt
 an jedem Tag, auch wenn zu wenige Kurse studieren, um die Auswahl sonst anzubieten.
+Neben der Liste zeigt das Raster (`?ansicht=raster`) die Kurse als Zeilen über den
+Stunden von 7 bis 20 Uhr, am heutigen Tag mit einer Linie für „jetzt“; jeder Termin
+öffnet dort seine Details mit Ort, Online-Raum und Beschreibung.
 Die Blockplanung ist der erste Baustein einer breiter angelegten
 Anwendung für den Studienbetrieb.
 

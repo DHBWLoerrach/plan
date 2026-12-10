@@ -8,7 +8,7 @@ import { berlinCalendarDay } from "@/lib/domain/calendar-day";
 import { getActiveAccount, managesAnyArea, type ActiveAccount } from "@/lib/internal-auth";
 
 import { courseAreaChoice } from "./course-area-choice";
-import { dayPageHref, requestedDay, signInHref } from "./heute/day-address";
+import { dayPageHref, requestedDay, requestedView, signInHref } from "./heute/day-address";
 import { managedCourseAreaCounts } from "./kurse/data";
 
 type CourseAreaView = "overview" | "today";
@@ -28,14 +28,15 @@ export async function selectCourseAreaAction(view: CourseAreaView, formData: For
   "use server";
 
   const askedDay = view === "today" ? requestedDay(formData.get("datum")) : null;
+  const dayView = requestedView(formData.get("ansicht"));
   const account = await getActiveAccount();
-  // A session that ran out while the page stood open still returns to the day the page showed.
-  if (!account) redirect(signInHref(askedDay));
+  // A session that ran out while the page stood open still returns to the day and view the page showed.
+  if (!account) redirect(view === "today" ? signInHref(askedDay, dayView) : "/intern/anmelden");
   if (view !== "overview" && view !== "today") redirect("/intern");
 
   const areaId = formData.get("areaId");
   const today = berlinCalendarDay();
-  // The day page offers the areas of the day it shows, and the selection returns to that day.
+  // The day page offers the areas of the day it shows, and the selection returns to that day and view.
   const day = askedDay ?? today;
   // Any area of the account may be chosen: the day page offers a saved one even on a day too quiet for the selection.
   if (managesAnyArea(account) && typeof areaId === "string" &&
@@ -49,5 +50,5 @@ export async function selectCourseAreaAction(view: CourseAreaView, formData: For
     });
   }
 
-  redirect(view === "today" ? dayPageHref(day, today) : "/intern");
+  redirect(view === "today" ? dayPageHref({ day, view: dayView }, today) : "/intern");
 }

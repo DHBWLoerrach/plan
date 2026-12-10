@@ -276,3 +276,66 @@ export function calendarEventPlacements(events: CalendarEvent[]): CalendarEventP
   flush();
   return result;
 }
+
+/** The hours the day grid of the day page spans. Fixed rather than fitted, so that every course row can stream in on
+    its own and still line up with the others. */
+export const dayGridHours = { from: 7, to: 20 } as const;
+
+/**
+ * One entry in a course's row of the day grid: its lane, counted from the top, and where it starts and ends as a
+ * share of the grid's width. An entry reaching beyond the grid is cut at its edge and says so, so that the edge can be
+ * drawn open; its time is still written out in full. An all-day entry spans the whole width in a lane of its own.
+ */
+export type DayGridEntry = { event: CalendarEvent; lane: number; start: number; end: number; startsEarlier: boolean; endsLater: boolean };
+export type DayGridRow = { entries: DayGridEntry[]; lanes: number };
+
+const minutesPerDay = 24 * 60;
+/** An entry cut down to a sliver, or lying wholly outside the grid, still gets this much width at the nearer edge.
+    At the narrowest hour width (4rem) that is 32px, enough for the 24px target size of WCAG 2.5.8. */
+const minimumGridMinutes = 30;
+
+function clockMinutes(value: string): number {
+  return Number(value.slice(11, 13)) * 60 + Number(value.slice(14, 16));
+}
+
+export function dayGridRow(events: CalendarEvent[]): DayGridRow {
+  const gridFrom = dayGridHours.from * 60;
+  const gridTo = dayGridHours.to * 60;
+  const span = gridTo - gridFrom;
+  const allDay = events.filter((event) => event.allDay);
+  const entries: DayGridEntry[] = allDay.map((event, lane) => ({ event, lane, start: 0, end: 1, startsEarlier: false, endsLater: false }));
+  const drawn = events.filter((event) => !event.allDay).map((event) => {
+    const from = clockMinutes(event.start);
+    const to = event.end.slice(0, 10) === event.start.slice(0, 10) ? Math.max(clockMinutes(event.end), from) : minutesPerDay;
+    let start = Math.min(Math.max(from, gridFrom), gridTo);
+    let end = Math.min(Math.max(to, gridFrom), gridTo);
+    if (end - start < minimumGridMinutes) {
+      start = Math.min(start, gridTo - minimumGridMinutes);
+      end = start + minimumGridMinutes;
+    }
+    return { event, from, to, start, end };
+  });
+  // Lanes follow the drawn intervals, as clamping and the minimum width can make separate events share a stretch of
+  // the grid; the entries themselves stay in order of their real times, which is the order they are read and tabbed in.
+  const lanes = new Map<CalendarEvent, number>();
+  const laneEnds: number[] = [];
+  for (const { event, start, end } of drawn.toSorted((left, right) =>
+    left.start - right.start || left.end - right.end || left.event.start.localeCompare(right.event.start))) {
+    let lane = laneEnds.findIndex((laneEnd) => laneEnd <= start);
+    if (lane < 0) lane = laneEnds.length;
+    laneEnds[lane] = end;
+    lanes.set(event, lane);
+  }
+  drawn.sort((left, right) => left.event.start.localeCompare(right.event.start) || left.event.end.localeCompare(right.event.end));
+  for (const { event, from, to, start, end } of drawn) {
+    entries.push({
+      event,
+      lane: allDay.length + lanes.get(event)!,
+      start: (start - gridFrom) / span,
+      end: (end - gridFrom) / span,
+      startsEarlier: from < gridFrom,
+      endsLater: to > gridTo,
+    });
+  }
+  return { entries, lanes: allDay.length + laneEnds.length };
+}
