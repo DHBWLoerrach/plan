@@ -171,11 +171,15 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
     </header>
     {/* Keyed by the day: a choice left unsubmitted would otherwise outlast the change of day, and where the new day has
         no option for it the field would show „Alle Bereiche“ while the saved area still filters the list. */}
-    {areas.length > 0 ? <CourseAreaSelector key={day} areas={areas} selectedArea={selectedArea}
-      allowAll action={selectCourseAreaAction.bind(null, "today")}>
-      {day !== today ? <input type="hidden" name="datum" value={day} /> : null}
-      {view === "grid" ? <input type="hidden" name="ansicht" value="raster" /> : null}
-    </CourseAreaSelector> : null}
+    {/* The area and the view share one row where both fit: both choose what the page below shows. */}
+    <div className="today-controls">
+      {areas.length > 0 ? <CourseAreaSelector key={day} areas={areas} selectedArea={selectedArea}
+        allowAll action={selectCourseAreaAction.bind(null, "today")}>
+        {day !== today ? <input type="hidden" name="datum" value={day} /> : null}
+        {view === "grid" ? <input type="hidden" name="ansicht" value="raster" /> : null}
+      </CourseAreaSelector> : null}
+      <DayViewSwitch listHref={href({ day, view: "list" })} gridHref={href({ day, view: "grid" })} current={view} />
+    </div>
     {day === today && programs.length ? <section className="now-board" aria-labelledby="now-board-heading">
       <h2 id="now-board-heading" className="now-board__name">Jetzt</h2>
       <Suspense fallback={<p className="now-board__empty">Kalendertermine werden geladen…</p>}>
@@ -183,7 +187,6 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
           .map(({ id, code }) => ({ id, code }))} />
       </Suspense>
     </section> : null}
-    <DayViewSwitch listHref={href({ day, view: "list" })} gridHref={href({ day, view: "grid" })} current={view} />
     {programs.length
       ? <GridDetails>{programs.map((program) => {
         const courses = program.years.flatMap((year) => year.courses);
