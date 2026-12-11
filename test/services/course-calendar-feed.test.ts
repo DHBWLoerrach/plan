@@ -4,10 +4,11 @@ import { createCourseCalendarReader } from "@/lib/services/course-calendar-feed"
 
 const ics = `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:one\r\nSUMMARY:Analysis\r\nDTSTART:20260513T070000Z\r\nDTEND:20260513T101500Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
 
-function reader(fetcher: typeof fetch, now = () => 1_000) {
+function reader(fetcher: typeof fetch, now = () => 1_000, maxCachedCourses?: number) {
   return createCourseCalendarReader({
     fetcher,
     now,
+    maxCachedCourses,
     urlForCourse: (courseCode) => `https://calendar.test/${courseCode}.ics`,
   });
 }
@@ -71,6 +72,71 @@ describe("course calendar feed", () => {
     time += 1;
     await expect(read("TIF25A")).resolves.toEqual({ kind: "available", events: expect.any(Array) });
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("says how much longer it keeps the entry an answer came from", async () => {
+    let time = 1_000;
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(ics, { headers: { "content-type": "text/calendar" } }))
+      .mockResolvedValueOnce(new Response("nicht erreichbar", { status: 503 }))
+      .mockResolvedValueOnce(new Response(ics, { headers: { "content-type": "text/calendar" } }));
+    const read = reader(fetcher, () => time);
+
+    const first = await read("TIF25A");
+    time += 4 * 60 * 1_000;
+    expect(read.keptFor(first)).toBe(6 * 60 * 1_000);
+    expect(read.keptFor(await read("TIF25B"))).toBe(60 * 1_000);
+    // Renewed while the first answer is still in use, the new entry's time is not the old answer's.
+    time += 6 * 60 * 1_000;
+    const renewed = await read("TIF25A");
+    expect(read.keptFor(renewed)).toBe(10 * 60 * 1_000);
+    expect(read.keptFor(first)).toBe(0);
+    // An answer for a code no feed is asked for stays the same for as long as any answer is kept.
+    expect(read.keptFor(await read("kein kurs"))).toBe(10 * 60 * 1_000);
+  });
+
+  // Four course codes, one more than the cache of these tests holds.
+  const codes = ["abc01a", "abc02a", "abc03a", "abc04a"];
+
+  it("keeps the time of answers pushed out of the full cache, so that reading more courses than it holds is no reason to read them again", async () => {
+    let time = 1_000;
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(ics, { headers: { "content-type": "text/calendar" } }));
+    const read = reader(fetcher, () => time, 3);
+    const answers = [];
+    for (const code of codes) {
+      answers.push(await read(code));
+      time += 1_000;
+    }
+    expect(answers.map((answer) => read.keptFor(answer))).toEqual([596_000, 597_000, 598_000, 599_000]);
+  });
+
+  it("does not keep an answer once a newer read of its course has replaced it, even after the newer one has left the cache", async () => {
+    let fail!: () => void;
+    const fetcher = vi.fn<typeof fetch>()
+      .mockImplementationOnce(() => new Promise<Response>((_, reject) => { fail = () => reject(new Error("timeout")); }))
+      .mockImplementation(async () => new Response(ics, { headers: { "content-type": "text/calendar" } }));
+    const read = reader(fetcher, undefined, 3);
+    const pending = read(codes[0]);
+    for (const code of codes.slice(1)) await read(code);
+    const renewed = await read(codes[0]);
+    expect(read.keptFor(renewed)).toBe(10 * 60 * 1_000);
+    // The newer read is pushed out in turn before the older one fails.
+    for (const code of codes.slice(1)) await read(code);
+    fail();
+    expect(read.keptFor(await pending)).toBe(0);
+    expect(read.keptFor(renewed)).toBe(10 * 60 * 1_000);
+  });
+
+  it("holds three hundred courses by default", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(ics, { headers: { "content-type": "text/calendar" } }));
+    const read = reader(fetcher);
+    const many = Array.from({ length: 300 }, (_, index) => `abc${String(index % 100).padStart(2, "0")}${"abc"[Math.floor(index / 100)]}`);
+    for (const code of many) await read(code);
+    for (const code of many) await read(code);
+    expect(fetcher).toHaveBeenCalledTimes(300);
+    await read("abc00d");
+    await read(many[0]);
+    expect(fetcher).toHaveBeenCalledTimes(302);
   });
 
   it("keeps a missing calendar as long as a found one", async () => {

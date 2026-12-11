@@ -16,18 +16,20 @@ import {
   DatePickerTrigger,
 } from "@ui-sdk/react/date-picker";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
 import { dayPageHref, dayPageRange, type DayView } from "@/app/intern/heute/day-address";
 import { formatCalendarDay } from "@/lib/domain/calendar-format";
 
-type MonthMarks = { state: "loading" } | { state: "failed" } | { state: "loaded"; days: Set<string>; incomplete: boolean };
+/** A month's marks; loaded ones say when the open calendar reads them again by itself, if at all. */
+type MonthMarks = { state: "loading" } | { state: "failed" }
+  | { state: "loaded"; days: Set<string>; incomplete: boolean; refreshAt: number | null };
 
-/* As long as the server keeps its answers: a month asked for again within that time would only get the same marks.
-   Marks that missed an unreachable feed are asked for again sooner, as the server tries such a feed again after a
-   minute. */
-const marksTtl = 10 * 60 * 1_000;
-const incompleteMarksTtl = 60 * 1_000;
+/* Marks that run out while the calendar is open are read again by themselves, but no sooner than this after their
+   answer. Marks built from a feed renewed while they were read come with no time left: they are read again once, and
+   should that answer have none either, only when the calendar is opened again, so that nothing can make the open
+   calendar read every feed of a month over and over. */
+const minimumMarksRefresh = 10_000;
 
 const rangeMessage = `Bitte ein Datum im Format TT.MM.JJJJ zwischen dem ${formatCalendarDay(dayPageRange.from)} und dem ${
   formatCalendarDay(dayPageRange.to)} eingeben.`;
@@ -52,7 +54,7 @@ export function DayPicker({ day, today, view, area }: DayPickerProps) {
   const [month, setMonth] = useState(day.slice(0, 7));
   const [marks, setMarks] = useState<Record<string, MonthMarks>>({});
   const expiresAt = useRef(new Map<string, number>());
-  const open = useRef(false);
+  const [open, setOpen] = useState(false);
   const [pickerKey, setPickerKey] = useState(0);
   const refocusTrigger = useRef(false);
   const triggerId = useId();
@@ -64,17 +66,24 @@ export function DayPicker({ day, today, view, area }: DayPickerProps) {
   const inputId = useId();
   const markedId = useId();
 
-  function readMarks(next: string) {
+  /** Reads a month's marks unless those held are still current. Read again by itself while shown, the held marks stay
+      in view until the new ones are there, rather than disappearing behind a loading note. */
+  function readMarks(next: string, { automatic = false } = {}) {
     if ((expiresAt.current.get(next) ?? 0) > Date.now()) return;
     expiresAt.current.set(next, Infinity);
-    setMarks((current) => ({ ...current, [next]: { state: "loading" } }));
+    if (!automatic) setMarks((current) => ({ ...current, [next]: { state: "loading" } }));
     const query = new URLSearchParams({ monat: next });
     if (area) query.set("bereich", area.id);
     fetch(`/api/internal/days-with-events?${query}`)
-      .then((response) => response.ok ? response.json() as Promise<{ days: string[]; incomplete: boolean }> : Promise.reject(new Error(String(response.status))))
-      .then(({ days, incomplete }) => {
-        expiresAt.current.set(next, Date.now() + (incomplete ? incompleteMarksTtl : marksTtl));
-        setMarks((current) => ({ ...current, [next]: { state: "loaded", days: new Set(days), incomplete } }));
+      .then((response) => response.ok
+        ? response.json() as Promise<{ days: string[]; incomplete: boolean; freshFor: number }>
+        : Promise.reject(new Error(String(response.status))))
+      .then(({ days, incomplete, freshFor }) => {
+        /* As long as the server still keeps the feeds the marks came from: a month asked for again within that time
+           would only get the same marks, and asked for later it gets what the day page shows by then. */
+        expiresAt.current.set(next, Date.now() + freshFor);
+        const refreshAt = freshFor > 0 || !automatic ? Date.now() + Math.max(freshFor, minimumMarksRefresh) : null;
+        setMarks((current) => ({ ...current, [next]: { state: "loaded", days: new Set(days), incomplete, refreshAt } }));
       })
       .catch(() => {
         expiresAt.current.delete(next);
@@ -83,6 +92,12 @@ export function DayPicker({ day, today, view, area }: DayPickerProps) {
   }
 
   const shown = marks[month];
+  const refreshMarks = useEffectEvent((shownMonth: string) => readMarks(shownMonth, { automatic: true }));
+  useEffect(() => {
+    if (!open || shown?.state !== "loaded" || shown.refreshAt === null) return;
+    const timer = setTimeout(() => refreshMarks(month), shown.refreshAt - Date.now());
+    return () => clearTimeout(timer);
+  }, [open, month, shown]);
   const marked = (date: string) => shown?.state === "loaded" && shown.days.has(date);
   const scope = area ? `im Bereich ${area.name}` : "in Ihren Bereichen";
 
@@ -91,7 +106,7 @@ export function DayPicker({ day, today, view, area }: DayPickerProps) {
     <DatePicker key={pickerKey} value={value} month={month} locale="de-DE" weekStartsOn={1} timeZone="Europe/Berlin" today={today}
       min={dayPageRange.from} max={dayPageRange.to}
       onOpenChange={(opening, details) => {
-        open.current = opening;
+        setOpen(opening);
         /* Picking the day the picker already holds changes no value, and the picker keeps a refused entry and its
            message in the field. It starts over from its day instead, with focus back on the button that opened it. */
         if (!opening && details.reason === "item-press") {
@@ -104,7 +119,7 @@ export function DayPicker({ day, today, view, area }: DayPickerProps) {
       }}
       onMonthChange={(next) => {
         setMonth(next);
-        if (open.current) readMarks(next);
+        if (open) readMarks(next);
       }}
       onValueChange={(next, details) => {
         // Emptying the field leaves the day as it is: the page always shows one.

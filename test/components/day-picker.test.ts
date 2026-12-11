@@ -33,7 +33,7 @@ const fetchMock = vi.fn();
 
 beforeEach(() => {
   push.mockReset();
-  fetchMock.mockReset().mockResolvedValue(Response.json({ days: ["2026-12-03", "2026-12-11"], incomplete: false }));
+  fetchMock.mockReset().mockResolvedValue(Response.json({ days: ["2026-12-03", "2026-12-11"], incomplete: false, freshFor: 10 * 60_000 }));
   vi.stubGlobal("fetch", fetchMock);
 });
 
@@ -111,9 +111,9 @@ it("goes back to the shown day when it is picked again while another is on its w
   expect(push.mock.calls).toEqual([["/intern/heute?datum=2026-12-17&ansicht=raster"], ["/intern/heute?datum=2026-12-11&ansicht=raster"]]);
 });
 
-it("asks again after a minute for marks that missed a feed, and keeps complete ones longer", async () => {
+it("keeps marks only as long as the server still keeps the feeds they came from", async () => {
   const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-10T12:00:00Z"));
-  fetchMock.mockImplementation(async () => Response.json({ days: [], incomplete: true }));
+  fetchMock.mockImplementation(async () => Response.json({ days: [], incomplete: true, freshFor: 60_000 }));
   picker();
   const trigger = screen.getByRole("button", { name: "Kalender" });
   const reopenAfter = async (milliseconds: number) => {
@@ -125,13 +125,59 @@ it("asks again after a minute for marks that missed a feed, and keeps complete o
   expect((await within(await screen.findByRole("dialog")).findByRole("status")).textContent).toBe("Nicht alle Kalender sind erreichbar, Markierungen können fehlen.");
   await reopenAfter(30_000);
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  fetchMock.mockImplementation(async () => Response.json({ days: [], incomplete: false }));
+  // Asked shortly before the server's cache runs out, the marks are kept only for what is left of it.
+  fetchMock.mockImplementation(async () => Response.json({ days: [], incomplete: false, freshFor: 20_000 }));
   await reopenAfter(90_000);
   expect(fetchMock).toHaveBeenCalledTimes(2);
   await vi.waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("status").textContent).toBe(""));
-  await reopenAfter(5 * 60_000);
+  await reopenAfter(105_000);
   expect(fetchMock).toHaveBeenCalledTimes(2);
+  await reopenAfter(110_000);
+  expect(fetchMock).toHaveBeenCalledTimes(3);
   now.mockRestore();
+});
+
+it("reads marks again that run out while the calendar is open, and keeps them in view meanwhile", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], now: Date.parse("2026-12-10T12:00:00Z") });
+  try {
+    let answer!: (response: Response) => void;
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ days: ["2026-12-03"], incomplete: false, freshFor: 0 }))
+      .mockImplementationOnce(() => new Promise<Response>((done) => { answer = done; }));
+    picker();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Kalender" })));
+    const cell = (name: string) => screen.getByRole("gridcell", { name });
+    await vi.waitFor(() => expect(cell("Donnerstag, 3. Dezember 2026").hasAttribute("data-marked")).toBe(true));
+
+    // Without time left, it asks again shortly, not only when the calendar is opened anew.
+    await act(async () => { vi.advanceTimersByTime(9_900); });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => { vi.advanceTimersByTime(100); });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(cell("Donnerstag, 3. Dezember 2026").hasAttribute("data-marked")).toBe(true);
+    expect(within(screen.getByRole("dialog")).getByRole("status").textContent).toBe("");
+
+    await act(async () => answer(Response.json({ days: ["2026-12-04"], incomplete: false, freshFor: 5 * 60_000 })));
+    await vi.waitFor(() => expect(cell("Freitag, 4. Dezember 2026").hasAttribute("data-marked")).toBe(true));
+    expect(cell("Donnerstag, 3. Dezember 2026").hasAttribute("data-marked")).toBe(false);
+
+    // And so again once the new marks run out, after as long as the server still keeps their feeds.
+    fetchMock.mockResolvedValueOnce(Response.json({ days: [], incomplete: false, freshFor: 0 }));
+    await act(async () => { vi.advanceTimersByTime(5 * 60_000 - 100); });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await act(async () => { vi.advanceTimersByTime(100); });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await vi.waitFor(() => expect(cell("Freitag, 4. Dezember 2026").hasAttribute("data-marked")).toBe(false));
+
+    // Read again by itself and still without time left, they wait for the calendar to be opened anew.
+    await act(async () => { vi.advanceTimersByTime(60 * 60_000); });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await act(async () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Kalender" })));
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("says which days it takes when a typed one is refused", async () => {

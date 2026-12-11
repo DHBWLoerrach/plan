@@ -9,6 +9,7 @@ export type CourseCalendarReadResult =
 
 type ReaderOptions = {
   fetcher?: typeof fetch;
+  maxCachedCourses?: number;
   now?: () => number;
   urlForCourse?: (courseCode: string) => string;
 };
@@ -20,7 +21,9 @@ const courseCodePattern = /^[a-z]{3,6}\d{2}[a-z]?(?:-[a-z]{1,20})?$/u;
 const cacheTtl = 10 * 60 * 1_000;
 const unavailableTtl = 60 * 1_000;
 const maxCalendarBytes = 5 * 1024 * 1024;
-const maxCachedCourses = 100;
+/* Enough for every course studying in a month around the one shown, across all areas: a page reading more courses
+   than the cache holds pushes out each feed before it is asked for again, and so reads every one anew each time. */
+const defaultMaxCachedCourses = 300;
 const defaultUrlTemplate = "https://webmail.dhbw-loerrach.de/owa/calendar/kal-{course}@dhbw-loerrach.de/Kalender/calendar.ics";
 
 /**
@@ -67,43 +70,72 @@ export function createCourseCalendarReader(options: ReaderOptions = {}) {
   const fetcher = options.fetcher ?? fetch;
   const now = options.now ?? Date.now;
   const urlForCourse = options.urlForCourse ?? configuredUrlForCourse();
-  const cache = new Map<string, { expiresAt: number; promise: Promise<CourseCalendarReadResult> }>();
+  const maxCachedCourses = options.maxCachedCourses ?? defaultMaxCachedCourses;
+  type Entry = { code: string; read: number; expiresAt: number; promise: Promise<CourseCalendarReadResult> };
+  const cache = new Map<string, Entry>();
+  /* The newest read of each course, numbered, so that an answer replaced by a newer read stays replaced even once the
+     newer one has left the cache. Kept apart from the cache and not pushed out with it; it holds one number per
+     course read, and the courses read are those of the database. */
+  let reads = 0;
+  const newestRead = new Map<string, number>();
+  // The entry each answer came from, which can be replaced in the cache while the answer is still being used.
+  const entryOfAnswer = new WeakMap<CourseCalendarReadResult, Entry>();
 
-  return async function read(courseCode: string): Promise<CourseCalendarReadResult> {
+  async function fetchCalendar(normalizedCode: string): Promise<CourseCalendarReadResult> {
+    try {
+      const response = await fetcher(urlForCourse(normalizedCode), {
+        cache: "no-store",
+        headers: { accept: "text/calendar" },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (response.status === 404) return { kind: "not-found" };
+      if (!response.ok) return { kind: "unavailable" };
+      if (!response.headers.get("content-type")?.toLocaleLowerCase("en-US").includes("text/calendar")) {
+        return { kind: "not-found" };
+      }
+      const text = await limitedText(response);
+      return text === null ? { kind: "unavailable" } : { kind: "available", events: parseCourseCalendar(text) };
+    } catch {
+      return { kind: "unavailable" };
+    }
+  }
+
+  function read(courseCode: string): Promise<CourseCalendarReadResult> {
     const normalizedCode = courseCode.trim().toLocaleLowerCase("de-DE");
-    if (!courseCodePattern.test(normalizedCode)) return { kind: "not-found" };
+    if (!courseCodePattern.test(normalizedCode)) return Promise.resolve({ kind: "not-found" });
 
     const cached = cache.get(normalizedCode);
     if (cached && cached.expiresAt > now()) return cached.promise;
     if (cached) cache.delete(normalizedCode);
 
-    const promise = (async (): Promise<CourseCalendarReadResult> => {
-      try {
-        const response = await fetcher(urlForCourse(normalizedCode), {
-          cache: "no-store",
-          headers: { accept: "text/calendar" },
-          signal: AbortSignal.timeout(20_000),
-        });
-        if (response.status === 404) return { kind: "not-found" };
-        if (!response.ok) return { kind: "unavailable" };
-        if (!response.headers.get("content-type")?.toLocaleLowerCase("en-US").includes("text/calendar")) {
-          return { kind: "not-found" };
-        }
-        const text = await limitedText(response);
-        return text === null ? { kind: "unavailable" } : { kind: "available", events: parseCourseCalendar(text) };
-      } catch {
-        return { kind: "unavailable" };
-      }
-    })();
-
-    const entry = { expiresAt: now() + cacheTtl, promise };
+    const entry: Entry = { code: normalizedCode, read: ++reads, expiresAt: now() + cacheTtl, promise: Promise.resolve({ kind: "unavailable" }) };
+    newestRead.set(normalizedCode, entry.read);
+    entry.promise = fetchCalendar(normalizedCode).then((result) => {
+      // Counted from the answer rather than the request, so a read that ran into its timeout is not already expired.
+      if (result.kind === "unavailable") entry.expiresAt = now() + unavailableTtl;
+      entryOfAnswer.set(result, entry);
+      return result;
+    });
     cache.set(normalizedCode, entry);
     if (cache.size > maxCachedCourses) cache.delete(cache.keys().next().value!);
-    const result = await promise;
-    // Counted from the answer rather than the request, so a read that ran into its timeout is not already expired.
-    if (result.kind === "unavailable") entry.expiresAt = now() + unavailableTtl;
-    return result;
-  };
+    return entry.promise;
+  }
+
+  /**
+   * How many milliseconds longer an answer counts as current, so that what is built from it can be kept no longer:
+   * until its entry expires, and not at all once a newer read of its course has replaced it. An entry merely pushed
+   * out of the full cache keeps its time. Its answer is no older than one still held, and counting it out would make
+   * every answer of a page reading more courses than the cache holds come with no time left, though nothing newer
+   * exists. An answer the cache never held, for a code no feed is asked for, does not change.
+   */
+  function keptFor(answer: CourseCalendarReadResult): number {
+    const entry = entryOfAnswer.get(answer);
+    if (!entry) return cacheTtl;
+    if (newestRead.get(entry.code) !== entry.read) return 0;
+    return Math.max(entry.expiresAt - now(), 0);
+  }
+
+  return Object.assign(read, { keptFor });
 }
 
 export const readCourseCalendar = createCourseCalendarReader();

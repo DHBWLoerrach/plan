@@ -27,8 +27,8 @@ den Fehler und bitten um einen erneuten Versuch.
 Die Vorlesungskalender sind eine externe Lesesicht. Die Anwendung ruft den ICS-Feed
 eines verwalteten Kurses ausschließlich serverseitig aus dem konfigurierten
 DHBW-Kalendersystem ab, hält gefundene und fehlende Feeds höchstens zehn Minuten,
-einen fehlgeschlagenen Abruf eine Minute im Arbeitsspeicher und speichert keine
-Kalendertermine in SQLite. Ansicht und interne
+einen fehlgeschlagenen Abruf eine Minute im Arbeitsspeicher, für bis zu 300 Kurse, und
+speichert keine Kalendertermine in SQLite. Ansicht und interne
 JSON-Route prüfen dieselbe Anmeldung und systemweite Kurseinsicht; Veröffentlichung
 oder Nichtveröffentlichung eines Kurses ändert daran nichts. Eine öffentliche
 Kalenderansicht oder Kalender-API gehört nicht zur Systemgrenze. Wochen-, Monats-
@@ -49,9 +49,15 @@ nicht schon für ein eingetipptes Datum: Die interne Route `/api/internal/days-w
 liest dafür die Feeds der Kurse, die in diesem Monat und den angrenzenden Kalenderwochen
 studieren, aus demselben Zwischenspeicher und nennt nur die Tage, an denen die Tagesseite
 Termine zeigen würde. Den Bereich bekommt sie als Parameter und prüft ihn gegen die
-eigenen Bereiche, weil das Cookie der Bereichsauswahl nur für `/intern` gilt. Der Browser
-behält die Markierungen eines Monats zehn Minuten, unvollständige — weil ein Feed nicht
-erreichbar war — nur eine Minute, so lange wie der Server einen solchen Feed zurückhält.
+eigenen Bereiche, weil das Cookie der Bereichsauswahl nur für `/intern` gilt. Mit den Tagen
+nennt sie in `freshFor`, wie lange der Zwischenspeicher die verwendeten Feeds noch hält, und
+genau so lange behält der Browser die Markierungen eines Monats: höchstens zehn Minuten, bei
+einem nicht erreichbaren Feed höchstens eine. So hinken sie der Tagesseite nie mehr hinterher
+als der Zwischenspeicher selbst. Ein Feed, den ein neuerer Abruf ersetzt hat, zählt nicht
+mehr, auch wenn der neuere inzwischen selbst verdrängt ist; einer, der nur aus dem vollen
+Zwischenspeicher verdrängt wurde, behält seine Zeit. Laufen die Markierungen bei geöffnetem
+Kalender ab, liest er sie selbst neu, frühestens nach zehn Sekunden; kommt eine solche
+Antwort ohne Restzeit zurück, erst beim nächsten Öffnen wieder.
 Die Tafel „Jetzt“ am heutigen Tag liest dieselben Feeds über denselben Zwischenspeicher, der
 gleichzeitige Abrufe eines Kurses zusammenlegt, und wartet in einer eigenen Suspense-Grenze
 auf alle, sodass die Kurszeilen darunter weiter einzeln erscheinen. Der Server rendert sie
