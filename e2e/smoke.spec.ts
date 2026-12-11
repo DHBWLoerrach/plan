@@ -564,7 +564,9 @@ test("opens on the own areas and keeps foreign courses read-only, confirming wit
     await expect(board.getByText("Kein Vorlesungskalender verfügbar.")).toBeVisible();
     await page.getByRole("navigation", { name: "Ansicht des Tages" }).getByRole("link", { name: "Raster" }).click();
     await expect(board).toBeVisible();
-    await expect(page).toHaveURL(/\/intern\/heute\?ansicht=raster$/u);
+    // The switch leads past the board to where the view begins, and the keyboard goes on from there.
+    await expect(page).toHaveURL(/\/intern\/heute\?ansicht=raster#tagesansicht$/u);
+    await expect(page.getByText("Kurse des Tages als Raster")).toBeFocused();
     await expect(page.getByRole("navigation", { name: "Ansicht des Tages" }).getByRole("link", { name: "Raster" }))
       .toHaveAttribute("aria-current", "page");
     const grid = page.getByRole("region", { name: "E2E Testinformatik" });

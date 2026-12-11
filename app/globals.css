@@ -508,6 +508,8 @@ p[role="status"] { margin: 0; color: var(--success); }
    for the day on the right. Courses without entries keep their row, so a course in its practice phase is seen to have
    none rather than missing from the list. Below the width where both columns fit, the entries move under the course. */
 .today > .course-overview__header { flex-wrap: wrap; margin-bottom: 1.4rem; }
+/* A little air above the view where the view switch scrolls to it. */
+.day-view-start { scroll-margin-top: 1rem; }
 .day-navigation { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .35rem; }
 .day-navigation a { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: .45rem .75rem; border: 1px solid var(--field-border); background: #fff; color: var(--ink); font-weight: 700; text-decoration: none; }
 .day-navigation a:hover { background: var(--surface); }

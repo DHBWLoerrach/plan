@@ -11,6 +11,7 @@ import { DayGridDetails, DayGridEntry } from "@/components/day-grid-details";
 import { DayGridNow } from "@/components/day-grid-now";
 import { DayNavigation } from "@/components/day-navigation";
 import { DayPicker } from "@/components/day-picker";
+import { DayViewStart } from "@/components/day-view-start";
 import { DayViewSwitch } from "@/components/day-view-switch";
 import { NowBoard, type NowBoardEntry } from "@/components/now-board";
 import { SiteShell } from "@/components/site-shell";
@@ -34,7 +35,7 @@ import { readCourseCalendar } from "@/lib/services/course-calendar-feed";
 import { readCourseAreaSelection, selectCourseAreaAction } from "../course-area";
 import { studyingPrograms } from "../kurse/data";
 import { searchParam } from "../search-params";
-import { adjacentDay, courseWeekHref, dayPageHref, requestedDay, requestedView, signInHref, type DayView } from "./day-address";
+import { adjacentDay, courseWeekHref, dayPageHref, dayViewStartId, requestedDay, requestedView, signInHref, type DayView } from "./day-address";
 
 /* Any other day than today is named by its date in the title: on a client-side change of day the title is what is
    announced, so a title that kept saying „Tagesplan“ would not tell that the day changed. */
@@ -143,6 +144,9 @@ async function readDayGridHours(courseCodes: string[], day: string, nowMinute: s
 
 type GridCourse = { id: string; code: string; currentPhase: string };
 
+/* Marks what is still loading, so that the start of the view can tell when the page has settled. */
+const pending = { "data-pending": "" };
+
 /**
  * The day grid of one study program. All grids of the page share one span of hours, fitted to the entries of every
  * course shown, so the hours and entries of each wait for all feeds rather than streaming in row by row as the list
@@ -164,7 +168,7 @@ function ProgramDayGrid({ programId, courses, day, today, dayPhrase, hours }: { 
           <CourseHeading course={course} day={day} today={today} className="today-course__code" />
           <p className="today-course__standing">{course.currentPhase}</p>
         </div>
-        <Suspense key={day} fallback={<p className="day-grid__note">Kalendertermine werden geladen…</p>}>
+        <Suspense key={day} fallback={<p className="day-grid__note" {...pending}>Kalendertermine werden geladen…</p>}>
           <CourseDayGridRow courseCode={course.code} day={day} dayPhrase={dayPhrase} hours={hours} />
         </Suspense>
       </li>)}</ul>
@@ -259,14 +263,16 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
         {view === "grid" ? <input type="hidden" name="ansicht" value="raster" /> : null}
       </CourseAreaSelector> : null}
       {/* The board of today stands between the switch and the view it switches, so the switch leads past it. */}
-      <DayViewSwitch listHref={href({ day, view: "list" })} gridHref={href({ day, view: "grid" })} current={view} />
+      <DayViewSwitch listHref={`${href({ day, view: "list" })}#${dayViewStartId}`} gridHref={`${href({ day, view: "grid" })}#${dayViewStartId}`}
+        current={view} />
     </div>
     {day === today && programs.length ? <section className="now-board" aria-labelledby="now-board-heading">
       <h2 id="now-board-heading" className="now-board__name">Jetzt</h2>
-      <Suspense fallback={<p className="now-board__empty">Kalendertermine werden geladen…</p>}>
+      <Suspense fallback={<p className="now-board__empty" {...pending}>Kalendertermine werden geladen…</p>}>
         <TodayBoard day={day} courses={shownCourses.map(({ id, code }) => ({ id, code }))} />
       </Suspense>
     </section> : null}
+    <DayViewStart view={view} />
     {programs.length
       ? <GridDetails>{programs.map((program) => {
         const courses = program.years.flatMap((year) => year.courses);
@@ -284,7 +290,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
                 <CourseHeading course={course} day={day} today={today} className="today-course__code" />
                 <p className="today-course__standing">{course.currentPhase}</p>
               </div>
-              <Suspense key={day} fallback={<p className="today-course__note">Kalendertermine werden geladen…</p>}>
+              <Suspense key={day} fallback={<p className="today-course__note" {...pending}>Kalendertermine werden geladen…</p>}>
                 <CourseDay courseCode={course.code} day={day} dayPhrase={dayPhrase} noteClassName="today-course__note" />
               </Suspense>
             </li>)}</ul>

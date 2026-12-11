@@ -9,6 +9,10 @@ export type DayView = "list" | "grid";
  */
 export type DayPage = { day: string; view: DayView };
 
+/** Where the view of the day page begins, which its view switch links to. Here rather than beside the component that
+    marks it, which is a client one: the server would get a reference in its place, not the text. */
+export const dayViewStartId = "tagesansicht";
+
 /** The address of the day page. Today's has no date and the list no view, so `/intern/heute` is today as a list. */
 /** The week of a course's lecture calendar that holds `day`: the current one without a date. */
 export function courseWeekHref(courseId: string, day: string, today: string): string {
