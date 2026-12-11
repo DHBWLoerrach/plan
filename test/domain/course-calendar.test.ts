@@ -443,9 +443,33 @@ describe("the hour the clocks go back", () => {
     expect(minutesFromNowPhrase(Date.parse("2026-10-25T01:00:00Z"), event.endsAt)).toBe("15 Min.");
   });
 
+  it("keeps entries in the order they really begin, which the list and the day grid are read and tabbed in", () => {
+    // 02:45 summer time is 00:45 UTC, half an hour before 02:15 winter time at 01:15 UTC.
+    const events = parseCourseCalendar(calendar([
+      "BEGIN:VEVENT", "UID:winter", "SUMMARY:Winterzeit", "DTSTART:20261025T011500Z", "DTEND:20261025T014500Z", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:summer", "SUMMARY:Sommerzeit", "DTSTART:20261025T004500Z", "DTEND:20261025T010000Z", "END:VEVENT",
+    ].join("\r\n")));
+    expect(events.map((event) => event.uid)).toEqual(["summer", "winter"]);
+    expect(dayGridRow(events.toReversed(), "2026-10-25").entries.map(({ event }) => event.uid)).toEqual(["summer", "winter"]);
+  });
+
   it("reads a time without zone as Berlin wall time, the earlier of the two in the repeated hour", () => {
     expect(parse("20260706T090000", "20260706T100000")).toMatchObject({ startsAt: "2026-07-06T07:00:00.000Z", endsAt: "2026-07-06T08:00:00.000Z" });
     expect(parse("20261025T023000", "20261025T040000")).toMatchObject({ startsAt: "2026-10-25T00:30:00.000Z", endsAt: "2026-10-25T03:00:00.000Z" });
     expect(parse("20261210T090000", "20261210T100000")).toMatchObject({ startsAt: "2026-12-10T08:00:00.000Z" });
+  });
+});
+
+describe("the hour the clocks skip", () => {
+  // On 29 March 2026 Berlin goes from 02:00 straight to 03:00 summer time at 01:00 UTC, so 02:00–03:00 never happens.
+  const parse = (start: string, end: string) => parseCourseCalendar(calendar(
+    ["BEGIN:VEVENT", "UID:gap", "SUMMARY:Lücke", `DTSTART:${start}`, `DTEND:${end}`, "END:VEVENT"].join("\r\n")))[0];
+
+  it("shows a skipped wall time as the moment it names, as the countdown reckons it", () => {
+    const event = parse("20260329T023000", "20260329T040000");
+    expect(event).toMatchObject({ start: "2026-03-29T03:30:00.000Z", startsAt: "2026-03-29T01:30:00.000Z",
+      end: "2026-03-29T04:00:00.000Z", endsAt: "2026-03-29T02:00:00.000Z" });
+    expect(calendarEventTimeOnDay(event, "2026-03-29")).toBe("03:30–04:00");
+    expect(calendarEventDateTimeOnDay(event, "2026-03-29")).toBe("2026-03-29T03:30");
   });
 });

@@ -65,7 +65,11 @@ function parseDate(value: string | undefined): { wall: Date; instant: Date } | n
   if (!match) return null;
   const [, year, month, day, hour = "0", minute = "0", second = "0", utc] = match;
   const date = new Date(Date.UTC(+year, +month - 1, +day, +hour, +minute, +second));
-  return utc ? { wall: toBerlinWallTime(date), instant: date } : { wall: date, instant: fromBerlinWallTime(date) };
+  if (utc) return { wall: toBerlinWallTime(date), instant: date };
+  /* The wall time is read back off the instant, so that the two cannot disagree: a time the clocks skip in spring, such
+     as 02:30, names the moment it would be at the offset before the gap (RFC 5545, 3.3.5), and that is 03:30. */
+  const instant = fromBerlinWallTime(date);
+  return { wall: toBerlinWallTime(instant), instant };
 }
 
 function unescapeText(value: string): string {
@@ -100,6 +104,14 @@ function eventFromProperties(properties: Record<string, string>): CalendarEvent 
   };
 }
 
+/** In the order the entries really begin: the wall time alone puts 02:15 winter time before 02:45 summer time in the
+    hour the clocks go back, though it begins half an hour later. Equal moments, and entries built without them, go by
+    wall time. */
+function byRealStart(left: CalendarEvent, right: CalendarEvent): number {
+  return left.startsAt.localeCompare(right.startsAt) || left.start.localeCompare(right.start)
+    || left.endsAt.localeCompare(right.endsAt) || left.end.localeCompare(right.end);
+}
+
 /** Parses the deliberately small ICS subset supplied by the DHBW feeds: flat VEVENTs without recurrence rules. */
 export function parseCourseCalendar(text: string): CalendarEvent[] {
   const lines = text.replace(/\r\n/gu, "\n").replace(/\n[ \t]/gu, "").split("\n");
@@ -126,7 +138,7 @@ export function parseCourseCalendar(text: string): CalendarEvent[] {
     properties[name] = line.slice(colon + 1);
   }
 
-  return events.toSorted((left, right) => left.start.localeCompare(right.start));
+  return events.toSorted(byRealStart);
 }
 
 export function normalizeCalendarAnchor(value: string | null | undefined, fallback: string): string {
@@ -415,7 +427,7 @@ export function dayGridRow(events: CalendarEvent[], day: string): DayGridRow {
     laneEnds[lane] = end;
     lanes.set(event, lane);
   }
-  drawn.sort((left, right) => left.event.start.localeCompare(right.event.start) || left.event.end.localeCompare(right.event.end));
+  drawn.sort((left, right) => byRealStart(left.event, right.event));
   for (const { event, from, to, start, end } of drawn) {
     entries.push({
       event,
