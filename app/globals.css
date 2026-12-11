@@ -562,12 +562,13 @@ p[role="status"] { margin: 0; color: var(--success); }
 .day-grid-details__course { color: var(--red); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .day-grid-details__location, .day-grid-details__description { margin: .4rem 0 0; color: var(--gray); overflow-wrap: break-word; }
 .day-grid-details__description { white-space: pre-line; }
-.day-picker { display: inline-flex; align-items: flex-start; gap: .45rem; }
+/* Label, field and button wrap where they do not fit beside each other, as on a narrow screen with enlarged text. */
+.day-picker { display: inline-flex; flex-wrap: wrap; align-items: flex-start; gap: .45rem; max-width: 100%; }
 .day-picker > label { display: inline-flex; align-items: center; min-height: 2.5rem; font-size: .9rem; font-weight: 700; }
-.day-picker [data-slot="date-picker"] { display: flex; flex-wrap: wrap; gap: .45rem; }
+.day-picker [data-slot="date-picker"] { display: flex; flex-wrap: wrap; gap: .45rem; max-width: 100%; }
 /* Below field and button and no wider than both together: the message must not widen the navigation it sits in. */
 .day-picker__error { order: 1; flex: 1 0 100%; width: 0; min-width: 100%; color: var(--error); font-size: .85rem; font-weight: 700; }
-.day-picker__input { width: 8rem; min-height: 2.5rem; padding: .45rem .6rem; font-variant-numeric: tabular-nums; }
+.day-picker__input { width: 8rem; max-width: 100%; min-height: 2.5rem; padding: .45rem .6rem; font-variant-numeric: tabular-nums; }
 .day-picker__input[data-invalid] { border-color: var(--error); }
 .day-picker__trigger, .day-picker__step { min-height: 2.5rem; padding: .45rem .75rem; border: 1px solid var(--field-border); background: #fff; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
 .day-picker__trigger:hover, .day-picker__trigger[data-open], .day-picker__step:hover { background: var(--surface); }
