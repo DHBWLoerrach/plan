@@ -138,4 +138,9 @@ export function createCourseCalendarReader(options: ReaderOptions = {}) {
   return Object.assign(read, { keptFor });
 }
 
-export const readCourseCalendar = createCourseCalendarReader();
+/* One reader for the whole process. Next.js bundles the pages and the route handlers apart, and each bundle would
+   otherwise evaluate this module, and so build a cache, of its own: the day page and the marks of its day picker would
+   then read the same feed at different times, and what freshFor says of the one would not hold for the other. Unlike
+   the database, the reader is shared in production too. */
+const globalReader = globalThis as typeof globalThis & { dhbwCourseCalendarReader?: ReturnType<typeof createCourseCalendarReader> };
+export const readCourseCalendar = globalReader.dhbwCourseCalendarReader ??= createCourseCalendarReader();

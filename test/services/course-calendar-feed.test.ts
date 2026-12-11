@@ -26,6 +26,22 @@ describe("course calendar feed", () => {
     expect(() => createCourseCalendarReader()).toThrow(/\{course\}/u);
   });
 
+  /* Next.js bundles pages and route handlers apart, each evaluating the module on its own; the day page and the marks
+     of its day picker must still read through one cache. */
+  it("shares one reader across separately loaded copies of the module", async () => {
+    const shared = globalThis as { dhbwCourseCalendarReader?: unknown };
+    delete shared.dhbwCourseCalendarReader;
+    try {
+      vi.resetModules();
+      const first = (await import("@/lib/services/course-calendar-feed")).readCourseCalendar;
+      vi.resetModules();
+      const second = (await import("@/lib/services/course-calendar-feed")).readCourseCalendar;
+      expect(second).toBe(first);
+    } finally {
+      delete shared.dhbwCourseCalendarReader;
+    }
+  });
+
   it("reads the course code into the configured address", async () => {
     vi.stubEnv("DHBW_CALENDAR_URL_TEMPLATE", "https://calendar.test/kal-{course}.ics");
     const fetcher = vi.fn<typeof fetch>(async () => new Response(ics, { headers: { "content-type": "text/calendar" } }));
