@@ -72,7 +72,6 @@ const monthFormatter = new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", month
 const shortDateFormatter = new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", day: "2-digit", month: "2-digit" });
 const dayMonthFormatter = new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", day: "numeric", month: "long" });
 const dayMonthYearFormatter = new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
-const timeFormatter = new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", hour: "2-digit", minute: "2-digit" });
 
 function date(value: string): Date {
   return new Date(value.length === 10 ? `${value}T00:00:00.000Z` : value);
@@ -123,7 +122,7 @@ function entryDetails(event: CalendarEvent) {
 function startAndEnd(time: string): [string, string] {
   // At the dash, so that the space before it, where there is one, stays with the start in the name too.
   const end = time.indexOf("–");
-  return [time.slice(0, end), time.slice(end)];
+  return end < 0 ? [time, ""] : [time.slice(0, end), time.slice(end)];
 }
 
 function EventLocation({ value }: { value: string }) {
@@ -253,8 +252,6 @@ function WeekCalendar({ events, anchor, today, onOpenList }: {
   </div></DayGridDetails>;
 }
 
-type MonthSelection = { key: string; weekStart: string; event: CalendarEvent };
-
 function MonthCalendar({ events, anchor, today, onOpenWeek }: {
   events: CalendarEvent[];
   anchor: string;
@@ -262,29 +259,12 @@ function MonthCalendar({ events, anchor, today, onOpenWeek }: {
   onOpenWeek: (day: string) => void;
 }) {
   const withKeys = useEventKeys(events);
-  const [selection, setSelection] = useState<MonthSelection | null>(null);
-  const selectionTrigger = useRef<HTMLButtonElement | null>(null);
-  const selectionDetail = useRef<HTMLElement | null>(null);
   const days = calendarMonthDays(anchor);
   const weeks = Array.from({ length: days.length / 7 }, (_, index) => days.slice(index * 7, index * 7 + 7));
   const month = anchor.slice(0, 7);
   const monthLabel = monthFormatter.format(date(anchor));
-  const closeSelection = () => {
-    setSelection(null);
-    window.requestAnimationFrame(() => selectionTrigger.current?.focus());
-  };
 
-  /**
-   * The details take the focus, and closing them gives it back. They stand at the end of their week and not beside
-   * the entry they belong to, so leaving the focus where it was would have meant tabbing through the rest of the week
-   * to reach them — and Escape, which closes them, would have gone nowhere until then. Taking the focus is also what
-   * reads them out: a region that appears is announced unreliably, one that is entered is read.
-   */
-  useEffect(() => {
-    if (selection) selectionDetail.current?.focus();
-  }, [selection]);
-
-  return <div className={styles.calendarScroller} data-calendar-entries="" role="region" aria-label={`Monatsansicht ${monthLabel}`} tabIndex={0}>
+  return <DayGridDetails><div className={styles.calendarScroller} data-calendar-entries="" role="region" aria-label={`Monatsansicht ${monthLabel}`} tabIndex={0}>
     <div className={styles.monthGrid}>
       {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((weekday) => <div className={styles.monthWeekday} aria-hidden="true" key={weekday}>{weekday}</div>)}
       {weeks.map((week) => <Fragment key={week[0]}>
@@ -296,50 +276,24 @@ function MonthCalendar({ events, anchor, today, onOpenWeek }: {
             <h3>
               <button type="button" onClick={() => onOpenWeek(day)} aria-current={day === today ? "date" : undefined} aria-label={`Woche für ${dayWithoutYearFormatter.format(date(day))} öffnen`}>{date(day).getUTCDate()}</button>
             </h3>
-            <ul>{withKeys(visibleEvents).map(([event, eventKey]) => {
-              const key = `${day}-${eventKey}`;
-              const expanded = selection?.key === key;
-              const timeLabel = event.allDay ? "ganztägig" : timeFormatter.format(date(event.start));
-              return <li key={key}><button
-                className={styles.monthEvent}
-                type="button"
-                aria-expanded={expanded}
-                aria-label={`${timeLabel} ${event.title} — Details ${expanded ? "ausblenden" : "anzeigen"}`}
-                aria-controls={expanded ? "calendar-month-detail" : undefined}
-                onClick={(clickEvent) => {
-                  if (expanded) setSelection(null);
-                  else {
-                    selectionTrigger.current = clickEvent.currentTarget;
-                    setSelection({ key, weekStart: week[0], event });
-                  }
-                }}
-              >
-                <span>{timeLabel}</span>
-                <strong>{event.title}</strong>
-              </button></li>;
+            <ul>{withKeys(visibleEvents).map(([event, key]) => {
+              // The start alone shows; the end is in the name, as in the week, and in full in the details.
+              const [start, end] = event.allDay ? ["ganztägig", ""] : startAndEnd(eventTime(event));
+              return <li key={key}>
+                <EntryDetailsTrigger details={entryDetails(event)} className={styles.monthEvent}>
+                  <span>{start}{end ? <span className="sr-only">{end}</span> : null}</span>{" "}
+                  <strong>{event.title}</strong>
+                </EntryDetailsTrigger>
+              </li>;
             })}</ul>
             {additionalEvents ? <button className={styles.moreEvents} type="button" onClick={() => onOpenWeek(day)}>
               {additionalEvents === 1 ? "1 weiterer Termin" : `${additionalEvents} weitere Termine`}
             </button> : null}
           </section>;
         })}
-        {selection?.weekStart === week[0] ? <article className={styles.monthDetail} id="calendar-month-detail"
-          ref={selectionDetail} tabIndex={-1} aria-label={`Termindetails: ${selection.event.title}`}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") closeSelection();
-          }}>
-          <div className={styles.monthDetailCard}>
-            <div>
-              <h3>{selection.event.title}</h3>
-              <time dateTime={selection.event.start}>{eventTime(selection.event)}</time>
-              <EventDetails event={selection.event} />
-            </div>
-            <button type="button" onClick={closeSelection} aria-label="Termindetails schließen">×</button>
-          </div>
-        </article> : null}
       </Fragment>)}
     </div>
-  </div>;
+  </div></DayGridDetails>;
 }
 
 function calendarLabel(anchor: string, view: CourseCalendarView): string {

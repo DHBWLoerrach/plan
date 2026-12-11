@@ -175,11 +175,11 @@ it("waits while an entry's details in the month are open", async () => {
     courseId: "course-1", initialAnchor: "2026-08-10", initialView: "month",
     initialResult: { kind: "available", events: [alpha, beta] },
   }));
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: /Kurztermin Beta — Details anzeigen/u })));
-  act(() => screen.getByRole("button", { name: "Nächster Monat" }).focus());
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "10:00–10:29 Kurztermin Beta" })));
+  await screen.findByRole("dialog", { name: "Kurztermin Beta" });
   await timeToReadAgain([alpha]);
   expect(fetch).not.toHaveBeenCalled();
-  expect(screen.getByRole("article", { name: "Termindetails: Kurztermin Beta" })).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "Kurztermin Beta" })).toBeTruthy();
 });
 
 it("drops an answer that arrives once an entry's details have been opened, and asks again later", async () => {
@@ -196,4 +196,20 @@ it("drops an answer that arrives once an entry's details have been opened, and a
   expect(screen.getByRole("dialog", { name: "Kurztermin Beta" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "10:00–10:29 Kurztermin Beta" })).toBeTruthy();
   clock.mockRestore();
+});
+
+it("opens a month entry's details in the same panel as the week's, and gives the focus back on Escape", async () => {
+  render(createElement(CourseCalendar, {
+    courseId: "course-1", initialAnchor: "2026-08-10", initialView: "month",
+    initialResult: { kind: "available", events: [alpha, beta] },
+  }));
+  const trigger = screen.getByRole("button", { name: "10:00–10:29 Kurztermin Alpha" });
+  await act(async () => fireEvent.click(trigger));
+  const details = await screen.findByRole("dialog", { name: "Kurztermin Alpha" });
+  expect(details.textContent).toContain("10:00–10:29");
+  expect(details.querySelector("a")?.getAttribute("href")).toBe("https://meet.example.invalid/alpha");
+
+  await act(async () => fireEvent.keyDown(details, { key: "Escape" }));
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(document.activeElement).toBe(trigger);
 });

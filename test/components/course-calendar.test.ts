@@ -106,7 +106,7 @@ describe("CourseCalendar", () => {
     expect(markup).toMatch(/<article(?![^>]*data-short)[^>]*><button[^>]*><time[^>]*>09:00–12:15<\/time> <span class="[^"]*">Analysis<\/span><\/button><p/);
   });
 
-  it("renders a monthly grid with expandable event details", () => {
+  it("renders a monthly grid whose entries open their details", () => {
     const markup = renderToStaticMarkup(createElement(CourseCalendar, {
       courseId: "course-1",
       initialAnchor: "2026-08-10",
@@ -115,7 +115,8 @@ describe("CourseCalendar", () => {
     }));
 
     expect(markup).toContain('aria-label="Monatsansicht August 2026"');
-    expect(markup).toContain("09:00 Analysis — Details anzeigen");
+    // The start shows; the end is in the name, as in the week.
+    expect(markup).toMatch(/<button[^>]*><span>09:00<span class="sr-only">–12:15<\/span><\/span> <strong>Analysis<\/strong><\/button>/);
     expect(markup).toContain("Woche für Montag, 10. August öffnen");
   });
 });
