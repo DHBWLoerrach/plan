@@ -15,9 +15,19 @@ import { DayViewSwitch } from "@/components/day-view-switch";
 import { NowBoard, type NowBoardEntry } from "@/components/now-board";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
-import { berlinCalendarDay, currentInstant } from "@/lib/domain/calendar-day";
+import { berlinCalendarDay, berlinWallMinute, currentInstant } from "@/lib/domain/calendar-day";
 import { formatLongCalendarDay, relativeDayName } from "@/lib/domain/calendar-format";
-import { calendarDescriptionParts, calendarEventDateTimeOnDay, calendarEventTimeOnDay, dayGridHours, dayGridRow, eventsDuringCalendarDay } from "@/lib/domain/course-calendar";
+import {
+  calendarDescriptionParts,
+  calendarEventDateTimeOnDay,
+  calendarEventTimeOnDay,
+  dayGridHoursFor,
+  dayGridRow,
+  defaultDayGridHours,
+  eventsDuringCalendarDay,
+  type CalendarEvent,
+  type DayGridHours,
+} from "@/lib/domain/course-calendar";
 import { getActiveAccount, managesAnyArea } from "@/lib/internal-auth";
 import { readCourseCalendar } from "@/lib/services/course-calendar-feed";
 
@@ -88,12 +98,11 @@ async function CourseDay(props: CourseDayProps) {
  * other. The time and title of every entry stay text, so the row reads as the list does; only the layout is visual.
  * Location and description, for which an entry has no room, are in the details it opens.
  */
-async function CourseDayGrid(props: CourseDayProps) {
-  const { courseCode, day } = props;
-  const { note, events } = await readCourseDay(props);
+function CourseDayGrid({ courseCode, day, hours, read: { note, events } }: { courseCode: string; day: string; hours: DayGridHours;
+  read: { note?: React.ReactNode; events?: CalendarEvent[] } }) {
   if (!events) return note;
-  const { entries, lanes } = dayGridRow(events, day);
-  return <ol className="day-grid__lanes" style={{ "--day-grid-lanes": lanes } as React.CSSProperties}>
+  const { entries, lanes } = dayGridRow(events, day, hours);
+  return <ol className="day-grid__lanes" style={{ "--day-grid-lanes": lanes, "--day-grid-hours": hours.to - hours.from } as React.CSSProperties}>
     {entries.map(({ event, ...placement }, index) => <DayGridEntry key={`${event.uid}-${event.start}-${index}`} {...placement}
       details={{ courseCode, time: calendarEventTimeOnDay(event, day), dateTime: calendarEventDateTimeOnDay(event, day), title: event.title,
         location: event.location, description: event.description }} />)}
@@ -125,7 +134,72 @@ async function TodayBoard({ courses, day }: { courses: BoardCourse[]; day: strin
   </>;
 }
 
-const gridHourLabels = Array.from({ length: dayGridHours.to - dayGridHours.from + 1 }, (_, index) => dayGridHours.from + index);
+/** The hours the grids of a day span, fitted to the timed entries of all the courses shown, as far as they could be read. */
+async function readDayGridHours(courseCodes: string[], day: string, nowMinute: string | null): Promise<DayGridHours> {
+  const results = await Promise.all(courseCodes.map((courseCode) => readCourseCalendar(courseCode)));
+  return dayGridHoursFor(results.flatMap((result) => result.kind === "available" ? eventsDuringCalendarDay(result.events, day) : []),
+    day, nowMinute);
+}
+
+type GridCourse = { id: string; code: string; currentPhase: string };
+
+/**
+ * The day grid of one study program. All grids of the page share one span of hours, fitted to the entries of every
+ * course shown, so the hours and entries of each wait for all feeds rather than streaming in row by row as the list
+ * does. The courses themselves are there from the start: the keyboard reaches them while the entries load, and a
+ * course link in focus stays in place when they arrive.
+ */
+function ProgramDayGrid({ programId, courses, day, today, dayPhrase, hours }: { programId: string; courses: GridCourse[];
+  day: string; today: string; dayPhrase: string; hours: Promise<DayGridHours> }) {
+  const loadingHours = defaultDayGridHours.to - defaultDayGridHours.from;
+  /* The grid is wider than a narrow screen and scrolls in a region of its own, which the keyboard reaches. */
+  return <div className="day-grid" role="region" aria-labelledby={`program-${programId}`} tabIndex={0}>
+    <div className="day-grid__inner">
+      <Suspense key={`hours-${day}`} fallback={<div className="day-grid__hours" style={{ "--day-grid-hours": loadingHours } as React.CSSProperties}
+        aria-hidden="true" />}>
+        <DayGridHourLabels hours={hours} />
+      </Suspense>
+      <ul className="day-grid__courses">{courses.map((course) => <li className="day-grid__course" key={course.id}>
+        <div className="day-grid__label">
+          <CourseHeading course={course} day={day} today={today} className="today-course__code" />
+          <p className="today-course__standing">{course.currentPhase}</p>
+        </div>
+        <Suspense key={day} fallback={<p className="day-grid__note">Kalendertermine werden geladen…</p>}>
+          <CourseDayGridRow courseCode={course.code} day={day} dayPhrase={dayPhrase} hours={hours} />
+        </Suspense>
+      </li>)}</ul>
+      {day === today ? <Suspense key={`now-${day}`} fallback={null}><DayGridNowLine day={day} hours={hours} /></Suspense> : null}
+    </div>
+  </div>;
+}
+
+/** The hours along the top of a grid; their count also sets its width. */
+async function DayGridHourLabels({ hours }: { hours: Promise<DayGridHours> }) {
+  const span = await hours;
+  const length = span.to - span.from;
+  return <div className="day-grid__hours" style={{ "--day-grid-hours": length } as React.CSSProperties} aria-hidden="true">
+    {Array.from({ length: length + 1 }, (_, index) => span.from + index).map((hour) => <span key={hour}
+      style={{ "--day-grid-start": (hour - span.from) / length } as React.CSSProperties}>
+      {String(hour).padStart(2, "0")}
+    </span>)}
+  </div>;
+}
+
+async function CourseDayGridRow({ courseCode, day, dayPhrase, hours }: { courseCode: string; day: string; dayPhrase: string;
+  hours: Promise<DayGridHours> }) {
+  const [span, read] = await Promise.all([hours, readCourseDay({ courseCode, day, dayPhrase, noteClassName: "day-grid__note" })]);
+  return <CourseDayGrid courseCode={courseCode} day={day} hours={span} read={read} />;
+}
+
+async function DayGridNowLine({ day, hours }: { day: string; hours: Promise<DayGridHours> }) {
+  const span = await hours;
+  return <DayGridNow day={day} fromHour={span.from} toHour={span.to} />;
+}
+
+/** The course leads to its week in the lecture calendar, the view this page is a one-day excerpt of. */
+function CourseHeading({ course, day, today, className }: { course: { id: string; code: string }; day: string; today: string; className: string }) {
+  return <h3 className={className}><Link href={courseWeekHref(course.id, day, today)}>{course.code}</Link></h3>;
+}
 
 /**
  * The entry page after sign-in shows lecture calendars for courses whose study period includes today, or the day
@@ -157,6 +231,11 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
   /* As on the overview: the area is named only once more than one is shown, since only then can a study program name
      occur twice. */
   const namesAreas = new Set(programs.map((program) => program.areaName)).size > 1;
+  const shownCourses = programs.flatMap((program) => program.years.flatMap((year) => year.courses));
+  // Started once for all grids, through the same cache their rows read from.
+  const gridHours = view === "grid"
+    ? readDayGridHours(shownCourses.map((course) => course.code), day, day === today ? berlinWallMinute(new Date(currentInstant())) : null)
+    : null;
 
   return <SiteShell section="heute"><section className="today" aria-labelledby="today-heading">
     <header className="course-overview__header">
@@ -179,61 +258,37 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
         {day !== today ? <input type="hidden" name="datum" value={day} /> : null}
         {view === "grid" ? <input type="hidden" name="ansicht" value="raster" /> : null}
       </CourseAreaSelector> : null}
+      {/* The board of today stands between the switch and the view it switches, so the switch leads past it. */}
       <DayViewSwitch listHref={href({ day, view: "list" })} gridHref={href({ day, view: "grid" })} current={view} />
     </div>
     {day === today && programs.length ? <section className="now-board" aria-labelledby="now-board-heading">
       <h2 id="now-board-heading" className="now-board__name">Jetzt</h2>
       <Suspense fallback={<p className="now-board__empty">Kalendertermine werden geladen…</p>}>
-        <TodayBoard day={day} courses={programs.flatMap((program) => program.years.flatMap((year) => year.courses))
-          .map(({ id, code }) => ({ id, code }))} />
+        <TodayBoard day={day} courses={shownCourses.map(({ id, code }) => ({ id, code }))} />
       </Suspense>
     </section> : null}
     {programs.length
       ? <GridDetails>{programs.map((program) => {
         const courses = program.years.flatMap((year) => year.courses);
-        const courseHeading = (course: (typeof courses)[number], className: string) => <h3 className={className}>
-          {/* The course leads to its week in the lecture calendar, the view this page is a one-day excerpt of. */}
-          <Link href={courseWeekHref(course.id, day, today)}>{course.code}</Link>
-        </h3>;
-        /* Keyed by the day, so that a change of day shows each row loading anew; a kept boundary would instead hold the
-           previous day on screen until the slowest feed has answered. */
-        const courseDay = (course: (typeof courses)[number], noteClassName: string, Content: typeof CourseDay) =>
-          <Suspense key={day} fallback={<p className={noteClassName}>Kalendertermine werden geladen…</p>}>
-            <Content courseCode={course.code} day={day} dayPhrase={dayPhrase} noteClassName={noteClassName} />
-          </Suspense>;
         return <section className="program-group" key={program.id}>
           <h2 className="program-group__name" id={`program-${program.id}`}>
             <span className="program-group__abbreviation">{program.abbreviation}</span> {program.name}
             {/* An area bearing the name of its study program would only repeat it, as in the course list. */}
             {namesAreas && program.areaName !== program.name ? <span className="program-group__area"> {program.areaName}</span> : null}
           </h2>
+          {/* Keyed by the day, so that a change of day shows it loading anew; a kept boundary would instead hold the
+              previous day on screen until the slowest feed has answered. */}
           {view === "list"
             ? <ul className="today-courses">{courses.map((course) => <li className="today-course" key={course.id}>
               <div>
-                {courseHeading(course, "today-course__code")}
+                <CourseHeading course={course} day={day} today={today} className="today-course__code" />
                 <p className="today-course__standing">{course.currentPhase}</p>
               </div>
-              {courseDay(course, "today-course__note", CourseDay)}
+              <Suspense key={day} fallback={<p className="today-course__note">Kalendertermine werden geladen…</p>}>
+                <CourseDay courseCode={course.code} day={day} dayPhrase={dayPhrase} noteClassName="today-course__note" />
+              </Suspense>
             </li>)}</ul>
-            /* The grid is wider than a narrow screen and scrolls in a region of its own, which the keyboard reaches. */
-            : <div className="day-grid" role="region" aria-labelledby={`program-${program.id}`} tabIndex={0}>
-              <div className="day-grid__inner" style={{ "--day-grid-hours": dayGridHours.to - dayGridHours.from } as React.CSSProperties}>
-                <div className="day-grid__hours" aria-hidden="true">
-                  {gridHourLabels.map((hour) => <span key={hour}
-                    style={{ "--day-grid-start": (hour - dayGridHours.from) / (dayGridHours.to - dayGridHours.from) } as React.CSSProperties}>
-                    {String(hour).padStart(2, "0")}
-                  </span>)}
-                </div>
-                <ul className="day-grid__courses">{courses.map((course) => <li className="day-grid__course" key={course.id}>
-                  <div className="day-grid__label">
-                    {courseHeading(course, "today-course__code")}
-                    <p className="today-course__standing">{course.currentPhase}</p>
-                  </div>
-                  {courseDay(course, "day-grid__note", CourseDayGrid)}
-                </li>)}</ul>
-                {day === today ? <DayGridNow day={day} fromHour={dayGridHours.from} toHour={dayGridHours.to} /> : null}
-              </div>
-            </div>}
+            : <ProgramDayGrid programId={program.id} courses={courses} day={day} today={today} dayPhrase={dayPhrase} hours={gridHours!} />}
         </section>;
       })}</GridDetails>
       : <p className="empty-note">{selectedArea ? `Im Bereich ${selectedArea.name}` : "In Ihren Bereichen"} studiert {relativeName?.toLowerCase() ?? "an diesem Tag"} kein Kurs.</p>}

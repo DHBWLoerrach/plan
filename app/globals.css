@@ -533,8 +533,10 @@ p[role="status"] { margin: 0; color: var(--success); }
 @media (max-width: 22rem) { .now-board__entry { grid-template-columns: minmax(0, 1fr); } }
 .day-grid { --day-grid-label: 10rem; --day-grid-lane-height: 2.5rem; --day-grid-hour: 4.5rem; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); background: #fff; overscroll-behavior-inline: contain;
   scroll-padding-left: calc(var(--day-grid-label) + .5rem); scroll-padding-right: .5rem; }
-.day-grid__inner { position: relative; min-width: calc(var(--day-grid-label) + var(--day-grid-hours) * var(--day-grid-hour)); }
-.day-grid__hours { position: relative; height: 1.7rem; margin-left: var(--day-grid-label); border-bottom: 1px solid var(--line); color: var(--gray); font-size: .75rem; font-variant-numeric: tabular-nums; }
+/* As wide as the screen allows, and wider where the hours need it: their row sets the width, as it is the one part
+   that knows how many hours there are once the entries have loaded. */
+.day-grid__inner { position: relative; width: max-content; min-width: 100%; }
+.day-grid__hours { position: relative; min-width: calc(var(--day-grid-hours) * var(--day-grid-hour)); height: 1.7rem; margin-left: var(--day-grid-label); border-bottom: 1px solid var(--line); color: var(--gray); font-size: .75rem; font-variant-numeric: tabular-nums; }
 .day-grid__hours span { position: absolute; top: .35rem; left: calc(var(--day-grid-start) * 100%); translate: -50% 0; }
 .day-grid__hours span:first-child { translate: .2rem 0; }
 .day-grid__hours span:last-child { translate: calc(-100% - .2rem) 0; }

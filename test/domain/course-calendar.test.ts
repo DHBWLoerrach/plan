@@ -17,8 +17,10 @@ import {
   normalizeCalendarAnchor,
   parseCourseCalendar,
   calendarGroups,
+  dayGridHoursFor,
   dayGridRow,
   daysWithCourseEvents,
+  defaultDayGridHours,
 } from "@/lib/domain/course-calendar";
 
 const calendar = (events: string) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${events}\r\nEND:VCALENDAR\r\n`;
@@ -289,6 +291,60 @@ describe("dayGridRow", () => {
     const { entries, lanes } = dayGridRow([timed("a", "10:00", "11:00"), allDay], "2026-12-10");
     expect(lanes).toBe(2);
     expect(entries.map(({ event, lane, start, end }) => [event.uid, lane, start, end])).toEqual([["holiday", 0, 0, 1], ["a", 1, expect.closeTo(3 * hour), expect.closeTo(4 * hour)]]);
+  });
+});
+
+describe("dayGridHoursFor", () => {
+  const timed = (start: string, end: string, allDay = false) =>
+    ({ uid: start, title: start, start: `${start}:00.000Z`, end: `${end}:00.000Z`, location: "", description: "", allDay, startsAt: "",
+      endsAt: "" });
+
+  it("spans from the hour before the earliest entry to the hour after the latest", () => {
+    expect(dayGridHoursFor([timed("2026-12-10T08:15", "2026-12-10T11:30"), timed("2026-12-10T13:00", "2026-12-10T16:45")], "2026-12-10"))
+      .toEqual({ from: 7, to: 18 });
+    expect(dayGridHoursFor([timed("2026-12-10T18:00", "2026-12-10T21:00"), timed("2026-12-10T05:30", "2026-12-10T07:00")], "2026-12-10"))
+      .toEqual({ from: 4, to: 22 });
+  });
+
+  it("spans at least six hours, widened evenly as far as the day allows", () => {
+    expect(dayGridHoursFor([timed("2026-12-10T10:00", "2026-12-10T11:00")], "2026-12-10")).toEqual({ from: 8, to: 14 });
+    expect(dayGridHoursFor([timed("2026-12-10T00:30", "2026-12-10T01:00")], "2026-12-10")).toEqual({ from: 0, to: 6 });
+    expect(dayGridHoursFor([timed("2026-12-10T23:00", "2026-12-10T23:30")], "2026-12-10")).toEqual({ from: 18, to: 24 });
+  });
+
+  it("reaches midnight for an entry running in from the day before or on into the next", () => {
+    expect(dayGridHoursFor([timed("2026-12-09T22:00", "2026-12-10T02:00"), timed("2026-12-10T08:00", "2026-12-10T10:00")], "2026-12-10"))
+      .toEqual({ from: 0, to: 11 });
+    expect(dayGridHoursFor([timed("2026-12-10T20:00", "2026-12-11T02:00")], "2026-12-10")).toEqual({ from: 18, to: 24 });
+  });
+
+  it("holds the present hour on its day, and only there", () => {
+    const lecture = timed("2026-12-10T09:00", "2026-12-10T12:00");
+    expect(dayGridHoursFor([lecture], "2026-12-10", "2026-12-10 06:40")).toEqual({ from: 6, to: 13 });
+    expect(dayGridHoursFor([lecture], "2026-12-10", "2026-12-10 18:05")).toEqual({ from: 8, to: 19 });
+    expect(dayGridHoursFor([lecture], "2026-12-10", "2026-12-11 06:40")).toEqual({ from: 8, to: 14 });
+  });
+
+  it("spans the usual working day where no timed entry says otherwise, still holding the present hour", () => {
+    expect(dayGridHoursFor([], "2026-12-10", "2026-12-10 12:40")).toEqual(defaultDayGridHours);
+    // Otherwise the line of the present would leave a grid left open in the evening, and it would be built anew for nothing.
+    expect(dayGridHoursFor([], "2026-12-10", "2026-12-10 20:05")).toEqual({ from: 7, to: 21 });
+    expect(dayGridHoursFor([], "2026-12-10", "2026-12-10 06:40")).toEqual({ from: 6, to: 20 });
+    expect(dayGridHoursFor([timed("2026-12-10T00:00", "2026-12-10T00:00", true)], "2026-12-10")).toEqual({ from: 7, to: 20 });
+  });
+
+  it("places the entries of a row on the span it is given", () => {
+    const { entries } = dayGridRow([timed("2026-12-10T09:00", "2026-12-10T10:00")], "2026-12-10", { from: 8, to: 14 });
+    expect(entries[0]).toMatchObject({ start: expect.closeTo(1 / 6), end: expect.closeTo(2 / 6), startsEarlier: false, endsLater: false });
+  });
+
+  it("leaves an entry open at midnight where it runs in from the day before or on into the next", () => {
+    const overnight = timed("2026-12-09T22:00", "2026-12-10T02:00");
+    const late = timed("2026-12-10T20:00", "2026-12-11T02:00");
+    const toMidnight = timed("2026-12-10T20:00", "2026-12-11T00:00");
+    const { entries } = dayGridRow([overnight, late, toMidnight], "2026-12-10", { from: 0, to: 24 });
+    expect(entries.map(({ event, startsEarlier, endsLater }) => [event.end.slice(0, 16), startsEarlier, endsLater])).toEqual([
+      ["2026-12-10T02:00", true, false], ["2026-12-11T00:00", false, false], ["2026-12-11T02:00", false, true]]);
   });
 });
 

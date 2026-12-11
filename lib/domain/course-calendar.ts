@@ -390,14 +390,18 @@ export function calendarEventPlacements(events: CalendarEvent[]): CalendarEventP
   return result;
 }
 
-/** The hours the day grid of the day page spans. Fixed rather than fitted, so that every course row can stream in on
-    its own and still line up with the others. */
-export const dayGridHours = { from: 7, to: 20 } as const;
+/** The hours of the day grid, as whole hours of the day from 0 to 24. */
+export type DayGridHours = { from: number; to: number };
+
+/** The hours the day grid spans where no entry says otherwise: on a day without timed entries, or none read. */
+export const defaultDayGridHours: DayGridHours = { from: 7, to: 20 };
+/* Fewer hours would stretch a single short entry across the whole width of a wide screen. */
+const minimumDayGridHours = 6;
 
 /**
  * One entry in a course's row of the day grid: its lane, counted from the top, and where it starts and ends as a
- * share of the grid's width. An entry reaching beyond the grid is cut at its edge and says so, so that the edge can be
- * drawn open; its time is still written out in full. An all-day entry spans the whole width in a lane of its own.
+ * share of the grid's width. An entry reaching beyond the grid, or beyond the day, is cut at its edge and says so, so
+ * that the edge can be drawn open; its time is still written out in full. An all-day entry spans the whole width in a lane of its own.
  */
 export type DayGridEntry = { event: CalendarEvent; lane: number; start: number; end: number; startsEarlier: boolean; endsLater: boolean };
 export type DayGridRow = { entries: DayGridEntry[]; lanes: number };
@@ -411,16 +415,51 @@ function clockMinutes(value: string): number {
   return Number(value.slice(11, 13)) * 60 + Number(value.slice(14, 16));
 }
 
-export function dayGridRow(events: CalendarEvent[], day: string): DayGridRow {
-  const gridFrom = dayGridHours.from * 60;
-  const gridTo = dayGridHours.to * 60;
+/** Where a timed entry runs on a day, in minutes from its midnight: one running in from the day before starts at
+    midnight, one running on into the next ends there. */
+function minutesOnDay(event: CalendarEvent, day: string): { from: number; to: number } {
+  const from = event.start.slice(0, 10) < day ? 0 : clockMinutes(event.start);
+  const to = event.end.slice(0, 10) > day ? minutesPerDay : Math.max(clockMinutes(event.end), from);
+  return { from, to };
+}
+
+/**
+ * The hours the day grid spans on a day: from the hour before the earliest timed entry of all the courses shown to the
+ * hour after the latest, so that a short day is not drawn across thirteen hours and an early or late entry is not cut
+ * off. It is one span for the whole page, so that the grids of all study programs keep one scale. On the day of
+ * `nowMinute` (`YYYY-MM-DD HH:MM`, Berlin wall time) the present hour lies within it, for the line that marks it. It is
+ * at least six hours, widened evenly where the day allows; without any timed entry it is the usual working day, again
+ * with the present hour.
+ */
+export function dayGridHoursFor(events: CalendarEvent[], day: string, nowMinute: string | null = null): DayGridHours {
+  const timed = events.filter((event) => !event.allDay);
+  let from = timed.length ? Math.min(...timed.map((event) => Math.floor(minutesOnDay(event, day).from / 60) - 1)) : defaultDayGridHours.from;
+  let to = timed.length ? Math.max(...timed.map((event) => Math.ceil(minutesOnDay(event, day).to / 60) + 1)) : defaultDayGridHours.to;
+  if (nowMinute?.slice(0, 10) === day) {
+    const hour = Number(nowMinute.slice(11, 13));
+    from = Math.min(from, hour);
+    to = Math.max(to, hour + 1);
+  }
+  from = Math.max(from, 0);
+  to = Math.min(to, 24);
+  const missing = minimumDayGridHours - (to - from);
+  if (missing > 0) {
+    from -= Math.floor(missing / 2);
+    to += Math.ceil(missing / 2);
+    if (from < 0) [from, to] = [0, to - from];
+    if (to > 24) [from, to] = [from - (to - 24), 24];
+  }
+  return { from, to };
+}
+
+export function dayGridRow(events: CalendarEvent[], day: string, hours: DayGridHours = defaultDayGridHours): DayGridRow {
+  const gridFrom = hours.from * 60;
+  const gridTo = hours.to * 60;
   const span = gridTo - gridFrom;
   const allDay = events.filter((event) => event.allDay);
   const entries: DayGridEntry[] = allDay.map((event, lane) => ({ event, lane, start: 0, end: 1, startsEarlier: false, endsLater: false }));
   const drawn = events.filter((event) => !event.allDay).map((event) => {
-    // An entry running in from the day before starts at midnight, one running on into the next ends there.
-    const from = event.start.slice(0, 10) < day ? 0 : clockMinutes(event.start);
-    const to = event.end.slice(0, 10) > day ? minutesPerDay : Math.max(clockMinutes(event.end), from);
+    const { from, to } = minutesOnDay(event, day);
     let start = Math.min(Math.max(from, gridFrom), gridTo);
     let end = Math.min(Math.max(to, gridFrom), gridTo);
     if (end - start < minimumGridMinutes) {
@@ -447,8 +486,9 @@ export function dayGridRow(events: CalendarEvent[], day: string): DayGridRow {
       lane: allDay.length + lanes.get(event)!,
       start: (start - gridFrom) / span,
       end: (end - gridFrom) / span,
-      startsEarlier: from < gridFrom,
-      endsLater: to > gridTo,
+      // Running in from the day before or on into the next, it is open at that edge even where the grid reaches midnight.
+      startsEarlier: from < gridFrom || event.start < `${day}T00:00:00.000Z`,
+      endsLater: to > gridTo || event.end > `${plusDays(day, 1)}T00:00:00.000Z`,
     });
   }
   return { entries, lanes: allDay.length + laneEnds.length };

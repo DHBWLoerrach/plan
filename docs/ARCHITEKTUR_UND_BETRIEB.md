@@ -37,9 +37,15 @@ liefert dafür höchstens die Termine des sichtbaren Zeitraums beziehungsweise 2
 kommende Listeneinträge. Die Seite „Tagesplan“ liest die Feeds aller Kurse der eigenen
 Bereiche, die am gezeigten Tag studieren — heute oder dem Tag in `datum`, der zwischen
 1900-01-01 und 2199-12-31 liegen muss —, parallel und
-über denselben Zwischenspeicher, sodass das Blättern innerhalb seiner Gültigkeit keine weiteren Abrufe auslöst; jeder Kurs
-wird für sich nachgeladen, sodass ein langsamer oder nicht erreichbarer Feed nur seine
-eigene Zeile verzögert. Ein Termin, der über Mitternacht läuft, erscheint auf der Seite an jedem
+über denselben Zwischenspeicher, sodass das Blättern innerhalb seiner Gültigkeit keine weiteren Abrufe auslöst. In der
+Liste wird jeder Kurs für sich nachgeladen, sodass ein langsamer oder nicht erreichbarer Feed
+nur seine eigene Zeile verzögert. Das Raster dagegen wartet auf alle Feeds: Seine Stundenachse
+reicht für alle Studiengänge gemeinsam von der Stunde vor dem frühesten bis zur Stunde nach dem
+spätesten Termin, und die kennt es erst, wenn alle gelesen sind. Am heutigen Tag schließt sie die
+Stunde des Renderns ein, auch an einem Tag ohne Termine mit Uhrzeit, an dem sie sonst von 7 bis
+20 Uhr reicht; läuft die Uhr im Browser über ihr Ende hinaus, lädt die Seite ihre
+Serverdaten neu, damit die „jetzt“-Linie nicht verschwindet, und zwar höchstens einmal pro Minute,
+solange die Achse noch vor der Browseruhr endet, falls die Serveruhr nachgeht. Ein Termin, der über Mitternacht läuft, erscheint auf der Seite an jedem
 Tag, den er berührt; die Kalenderansichten der Kursseite führen ihn nur an seinem ersten Tag.
 Auf der Tagesseite nennt seine Zeitangabe am ersten Tag auch den Tag, an dem er endet
 („08:00 – 12.12., 18:00“), außer er endet genau um die Mitternacht danach und hat nicht selbst
