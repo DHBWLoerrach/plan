@@ -108,7 +108,7 @@ function CourseDayGrid({ courseCode, day, hours, read: { note, events } }: { cou
   const keys = calendarEventKeys(entries.map(({ event }) => event));
   return <ol className="day-grid__lanes" style={{ "--day-grid-lanes": lanes, "--day-grid-hours": hours.to - hours.from } as React.CSSProperties}>
     {entries.map(({ event, ...placement }, index) => <DayGridEntry key={keys[index]} {...placement}
-      details={{ id: `${courseCode}-${keys[index]}`, courseCode, time: calendarEventTimeOnDay(event, day), dateTime: calendarEventDateTimeOnDay(event, day), title: event.title,
+      details={{ courseCode, time: calendarEventTimeOnDay(event, day), dateTime: calendarEventDateTimeOnDay(event, day), title: event.title,
         location: event.location, description: event.description }} />)}
   </ol>;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { SegmentedControl, SegmentedControlItem } from "@/components/segmented-control";
-import { Fragment, type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { berlinCalendarDay, plusDays, plusMonths } from "@/lib/domain/calendar-day";
 import {
@@ -33,7 +33,7 @@ type CalendarNavigation = {
 };
 
 /** One period asked for, and whether its answer is worth saying out loud — a reading taken by itself is not. */
-type CalendarRequest = { anchor: string; view: CourseCalendarView; announce: boolean };
+type CalendarRequest = { anchor: string; view: CourseCalendarView; announce: boolean; background: boolean };
 
 const refreshInterval = 10 * 60 * 1_000;
 const pixelsPerMinute = 1.1;
@@ -115,8 +115,8 @@ function useEventKeys(events: CalendarEvent[]): (events: CalendarEvent[]) => Arr
   }, [events]);
 }
 
-function entryDetails(event: CalendarEvent, id: string) {
-  return { id, time: eventTime(event), dateTime: event.start, title: event.title, location: event.location, description: event.description };
+function entryDetails(event: CalendarEvent) {
+  return { time: eventTime(event), dateTime: event.start, title: event.title, location: event.location, description: event.description };
 }
 
 /** A time split where its end begins, the end with its day if it falls on a later one. */
@@ -174,7 +174,6 @@ function WeekCalendar({ events, anchor, today, onOpenList }: {
   onOpenList: (day: string) => void;
 }) {
   const withKeys = useEventKeys(events);
-  const scroller = useRef<HTMLDivElement>(null);
   const allDays = calendarWeekDays(anchor);
   const visibleDays = allDays.filter((day, index) => index < 5 || eventsOnCalendarDay(events, day).length > 0);
   const timedEvents = visibleDays.flatMap((day) => eventsOnCalendarDay(events, day).filter((event) => !event.allDay));
@@ -194,20 +193,12 @@ function WeekCalendar({ events, anchor, today, onOpenList }: {
     [day, calendarEventPlacements(eventsOnCalendarDay(events, day).filter((event) => !event.allDay), minimumEventMinutes)]));
   const dayWidths = visibleDays.map((day) =>
     Math.max(dayRems, entryColumnRems * Math.max(0, ...placementsByDay.get(day)!.map(({ columns }) => columns))));
-  /* The feed read again can move an entry that has the focus out of the scrolled view — a day before it grows, or the
-     entries of its own day take other columns: it is brought back. */
-  useLayoutEffect(() => {
-    const focused = document.activeElement;
-    if (focused instanceof HTMLElement && focused !== scroller.current && scroller.current?.contains(focused)) {
-      focused.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-    }
-  }, [events]);
   const gridStyle = {
     gridTemplateColumns: `4.5rem ${dayWidths.map((rems) => `minmax(${rems}rem, 1fr)`).join(" ")}`,
     minWidth: `${4.5 + dayWidths.reduce((sum, rems) => sum + rems, 0)}rem`,
   };
 
-  return <DayGridDetails returnFocusTo={scroller}><div className={styles.calendarScroller} ref={scroller} role="region" aria-label="Wochenkalender" tabIndex={0}>
+  return <DayGridDetails><div className={styles.calendarScroller} data-calendar-entries="" role="region" aria-label="Wochenkalender" tabIndex={0}>
     <div className={styles.weekGrid} style={gridStyle}>
       <div className={styles.weekTimeColumn} aria-hidden="true">
         <div className={styles.weekHeadSpacer} />
@@ -227,7 +218,7 @@ function WeekCalendar({ events, anchor, today, onOpenList }: {
           </h3>
           {maxAllDay ? <div className={styles.allDaySlot} style={{ height: allDaySlotHeight(maxAllDay) }}>
             {withKeys(allDayEvents).map(([event, key]) =>
-              <EntryDetailsTrigger className={styles.allDayEvent} key={key} details={entryDetails(event, key)}>
+              <EntryDetailsTrigger className={styles.allDayEvent} key={key} details={entryDetails(event)}>
                 {/* The space outside the hidden prefix, where the name always keeps it; at the start of the line it shows nothing. */}
                 <span className="sr-only">Ganztägig:</span> {event.title}
               </EntryDetailsTrigger>)}
@@ -246,7 +237,7 @@ function WeekCalendar({ events, anchor, today, onOpenList }: {
               const short = height < twoLineEventPixels;
               const key = placementKeys[index];
               return <article className={styles.weekEvent} data-short={short ? "" : undefined} style={placementStyle} key={key}>
-                <EntryDetailsTrigger details={entryDetails(event, key)} className={styles.weekEventTrigger}>
+                <EntryDetailsTrigger details={entryDetails(event)} className={styles.weekEventTrigger}>
                   {short
                     ? <time dateTime={event.start}>{startAndEnd(eventTime(event)).map((part, index) => index ? <span key="end">{part}</span> : part)}</time>
                     : <time dateTime={event.start}>{eventTime(event)}</time>}
@@ -262,7 +253,7 @@ function WeekCalendar({ events, anchor, today, onOpenList }: {
   </div></DayGridDetails>;
 }
 
-type MonthSelection = { key: string; day: string; weekStart: string };
+type MonthSelection = { key: string; weekStart: string; event: CalendarEvent };
 
 function MonthCalendar({ events, anchor, today, onOpenWeek }: {
   events: CalendarEvent[];
@@ -293,28 +284,7 @@ function MonthCalendar({ events, anchor, today, onOpenWeek }: {
     if (selection) selectionDetail.current?.focus();
   }, [selection]);
 
-  /* The open details show the entry as the feed has it now, read again since they were opened — while its day still
-     shows its button: one moved past the first three by an earlier entry has nothing left to close them from. */
-  const currentEvents = new Map(days.flatMap((day) =>
-    withKeys(eventsOnCalendarDay(events, day).slice(0, visibleEventsPerDay)).map(([event, key]): [string, CalendarEvent] => [`${day}-${key}`, event])));
-  // An entry the feed no longer has, or has at another time, closes its details.
-  if (selection && !currentEvents.has(selection.key)) setSelection(null);
-  const selectedEvent = selection && currentEvents.get(selection.key);
-  /* Details closed with their entry gone leave no button to give the focus back to: a focus in them goes to their day,
-     which opens its week, rather than to the page. Details closed from their button give it back there themselves. */
-  const detailRef = (node: HTMLElement | null) => {
-    selectionDetail.current = node;
-    if (!node || !selection) return;
-    const { day } = selection;
-    return () => {
-      if (!node.contains(document.activeElement)) return;
-      window.requestAnimationFrame(() => {
-        if (!selectionTrigger.current?.isConnected) document.getElementById(`calendar-month-day-${day}`)?.focus();
-      });
-    };
-  };
-
-  return <div className={styles.calendarScroller} role="region" aria-label={`Monatsansicht ${monthLabel}`} tabIndex={0}>
+  return <div className={styles.calendarScroller} data-calendar-entries="" role="region" aria-label={`Monatsansicht ${monthLabel}`} tabIndex={0}>
     <div className={styles.monthGrid}>
       {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((weekday) => <div className={styles.monthWeekday} aria-hidden="true" key={weekday}>{weekday}</div>)}
       {weeks.map((week) => <Fragment key={week[0]}>
@@ -324,7 +294,7 @@ function MonthCalendar({ events, anchor, today, onOpenWeek }: {
           const additionalEvents = dayEvents.length - visibleEvents.length;
           return <section className={`${styles.monthDay}${dayIndex === 6 ? ` ${styles.monthDayEnd}` : ""}${day.slice(0, 7) !== month ? ` ${styles.outsideMonth}` : ""}${day === today ? ` ${styles.today}` : ""}`} key={day}>
             <h3>
-              <button type="button" id={`calendar-month-day-${day}`} onClick={() => onOpenWeek(day)} aria-current={day === today ? "date" : undefined} aria-label={`Woche für ${dayWithoutYearFormatter.format(date(day))} öffnen`}>{date(day).getUTCDate()}</button>
+              <button type="button" onClick={() => onOpenWeek(day)} aria-current={day === today ? "date" : undefined} aria-label={`Woche für ${dayWithoutYearFormatter.format(date(day))} öffnen`}>{date(day).getUTCDate()}</button>
             </h3>
             <ul>{withKeys(visibleEvents).map(([event, eventKey]) => {
               const key = `${day}-${eventKey}`;
@@ -340,7 +310,7 @@ function MonthCalendar({ events, anchor, today, onOpenWeek }: {
                   if (expanded) setSelection(null);
                   else {
                     selectionTrigger.current = clickEvent.currentTarget;
-                    setSelection({ key, day, weekStart: week[0] });
+                    setSelection({ key, weekStart: week[0], event });
                   }
                 }}
               >
@@ -353,16 +323,16 @@ function MonthCalendar({ events, anchor, today, onOpenWeek }: {
             </button> : null}
           </section>;
         })}
-        {selection?.weekStart === week[0] && selectedEvent ? <article className={styles.monthDetail} id="calendar-month-detail"
-          ref={detailRef} tabIndex={-1} aria-label={`Termindetails: ${selectedEvent.title}`}
+        {selection?.weekStart === week[0] ? <article className={styles.monthDetail} id="calendar-month-detail"
+          ref={selectionDetail} tabIndex={-1} aria-label={`Termindetails: ${selection.event.title}`}
           onKeyDown={(event) => {
             if (event.key === "Escape") closeSelection();
           }}>
           <div className={styles.monthDetailCard}>
             <div>
-              <h3>{selectedEvent.title}</h3>
-              <time dateTime={selectedEvent.start}>{eventTime(selectedEvent)}</time>
-              <EventDetails event={selectedEvent} />
+              <h3>{selection.event.title}</h3>
+              <time dateTime={selection.event.start}>{eventTime(selection.event)}</time>
+              <EventDetails event={selection.event} />
             </div>
             <button type="button" onClick={closeSelection} aria-label="Termindetails schließen">×</button>
           </div>
@@ -449,6 +419,16 @@ export function CourseCalendar({
   const [loading, setLoading] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const lastLoadedAt = useRef(0);
+  const calendar = useRef<HTMLElement>(null);
+  /* Reading the feed again replaces every entry. While someone works with them — the focus in a grid of entries, or an
+     entry's details open, which their button says with aria-expanded — that would change or take away what they are
+     reading or about to press, so a refresh in the background waits until they are done. */
+  const inUse = useCallback(() => {
+    const element = calendar.current;
+    const focused = document.activeElement;
+    return !!element && (!!(focused && element.contains(focused) && focused.closest("[data-calendar-entries]"))
+      || !!element.querySelector('[aria-expanded="true"]'));
+  }, []);
   const requestInFlight = useRef(false);
   const pendingRequest = useRef<CalendarRequest | null>(null);
 
@@ -461,8 +441,8 @@ export function CourseCalendar({
    * An answer that has been overtaken in the meantime is discarded rather than shown. It belongs to a period that is
    * no longer on screen, and putting it up only to replace it a moment later would show a stranger's week.
    */
-  const refresh = useCallback(async (requestedAnchor: string, requestedView: CourseCalendarView, announce = true) => {
-    pendingRequest.current = { anchor: requestedAnchor, view: requestedView, announce };
+  const refresh = useCallback(async (requestedAnchor: string, requestedView: CourseCalendarView, announce = true, background = false) => {
+    pendingRequest.current = { anchor: requestedAnchor, view: requestedView, announce, background };
     if (requestInFlight.current) return;
     requestInFlight.current = true;
     setLoading(true);
@@ -473,6 +453,8 @@ export function CourseCalendar({
         const loaded = await loadCalendar(courseId, request.anchor, request.view);
         if (pendingRequest.current !== request) continue;
         pendingRequest.current = null;
+        // Taken up while this was on its way: left for the next turn of the timer, which asks again.
+        if (request.background && inUse()) continue;
         setResult(loaded);
         if (loaded.kind === "available") lastLoadedAt.current = Date.now();
         if (request.announce) setAnnouncement(loaded.kind === "available" ? "Vorlesungskalender wurde aktualisiert." : "");
@@ -481,13 +463,13 @@ export function CourseCalendar({
       requestInFlight.current = false;
       setLoading(false);
     }
-  }, [courseId]);
+  }, [courseId, inUse]);
 
   useEffect(() => {
     if (lastLoadedAt.current === 0) lastLoadedAt.current = Date.now();
     const checkForRefresh = () => {
-      if (document.hidden || Date.now() - lastLoadedAt.current < refreshInterval) return;
-      void refresh(anchor, view, false);
+      if (document.hidden || inUse() || Date.now() - lastLoadedAt.current < refreshInterval) return;
+      void refresh(anchor, view, false, true);
     };
     const interval = window.setInterval(checkForRefresh, 60_000);
     document.addEventListener("visibilitychange", checkForRefresh);
@@ -495,7 +477,7 @@ export function CourseCalendar({
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", checkForRefresh);
     };
-  }, [anchor, refresh, view]);
+  }, [anchor, inUse, refresh, view]);
 
   const navigate = (nextAnchor: string, nextView: CourseCalendarView) => {
     if (nextAnchor === anchor && nextView === view) return;
@@ -510,7 +492,7 @@ export function CourseCalendar({
   };
 
   const today = berlinCalendarDay();
-  return <section className={styles.calendar} aria-labelledby="course-calendar-heading" aria-busy={loading}>
+  return <section className={styles.calendar} ref={calendar} aria-labelledby="course-calendar-heading" aria-busy={loading}>
     <p className={styles.explanation}>Die Einträge werden aktuell aus dem DHBW-Kalendersystem gelesen. Sie gehören nicht zum gespeicherten Planungsstand dieses Kurses.</p>
     <CalendarControls anchor={anchor} view={view} onNavigate={navigate} />
     <p className={styles.status} role="status" aria-live="polite">{announcement}</p>

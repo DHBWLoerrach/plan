@@ -89,38 +89,18 @@ it("lets an agent open a week entry's details by its name", async () => {
   await screen.findByRole("dialog", { name: "Kurztermin Beta" });
 });
 
-/* The calendar reads its feed again after ten minutes, the next time the page is looked at. */
-async function readAgain(events: CalendarEvent[]) {
-  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ events }));
+/* The calendar reads its feed again after ten minutes, at the next turn of its timer or when the page is looked at
+   again; `answer` is what the feed then says. */
+async function timeToReadAgain(answer: CalendarEvent[]) {
+  vi.mocked(fetch).mockReset().mockResolvedValueOnce(Response.json({ events: answer }));
   const now = Date.now();
   const clock = vi.spyOn(Date, "now").mockReturnValue(now + 11 * 60_000);
   await act(async () => {
     document.dispatchEvent(new Event("visibilitychange"));
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
   });
   await act(async () => {});
   clock.mockRestore();
 }
-
-it("shows the open details as the feed has them after it is read again", async () => {
-  week();
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "10:00–10:29 Kurztermin Beta" })));
-  expect((await screen.findByRole("dialog", { name: "Kurztermin Beta" })).textContent).toContain("A336");
-
-  await readAgain([alpha, { ...beta, location: "B201" }]);
-  await vi.waitFor(() => expect(screen.getByRole("dialog", { name: "Kurztermin Beta" }).textContent).toContain("B201"));
-});
-
-it("keeps the focus on its entry when the feed adds an earlier one on the same day", async () => {
-  week();
-  const focused = screen.getByRole("button", { name: "10:00–10:29 Kurztermin Beta" });
-  act(() => focused.focus());
-
-  await readAgain([entry("early", "Frühtermin", "", ""), alpha, beta].map((event, index) =>
-    index ? event : { ...event, start: "2026-08-12T08:00:00.000Z", end: "2026-08-12T08:29:00.000Z" }));
-  expect(screen.getByRole("button", { name: "08:00–08:29 Frühtermin" })).toBeTruthy();
-  expect(document.activeElement).toBe(focused);
-});
 
 it("widens a day by the entries it sets side by side", () => {
   const twelve = Array.from({ length: 12 }, (_, index) => entry(`parallel-${index}`, `Parallel ${index}`, "", ""));
@@ -164,72 +144,56 @@ it("names the end and its day on a short entry running past midnight", () => {
   expect(screen.getByRole("button", { name: "23:55 – 13.08., 23:59 Kurz vor Mitternacht" })).toBeTruthy();
 });
 
-it("brings a focused entry back into view when a day before it grows", async () => {
+/* Reading the feed again replaces every entry: under open details or a focused entry it would change or take away what
+   is being read or about to be pressed. */
+it("waits with reading the feed again while an entry's details are open, and reads it once they are closed", async () => {
   week();
-  const focused = screen.getByRole("button", { name: "10:00–10:29 Kurztermin Beta" });
-  act(() => focused.focus());
-  const scrolled = vi.spyOn(focused, "scrollIntoView");
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "10:00–10:29 Kurztermin Beta" })));
+  const details = await screen.findByRole("dialog", { name: "Kurztermin Beta" });
 
-  await readAgain([alpha, beta, ...Array.from({ length: 3 }, (_, index) =>
-    ({ ...entry(`monday-${index}`, `Montag ${index}`, "", ""), start: "2026-08-10T10:00:00.000Z", end: "2026-08-10T11:00:00.000Z" }))]);
-  expect(document.activeElement).toBe(focused);
-  expect(scrolled).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+  await timeToReadAgain([alpha]);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.getByRole("dialog", { name: "Kurztermin Beta" }).textContent).toContain("A336");
+
+  await act(async () => fireEvent.keyDown(details, { key: "Escape" }));
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  act(() => screen.getByRole("button", { name: "Nächste Woche" }).focus());
+  await timeToReadAgain([alpha]);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: /Kurztermin Beta/u })).toBeNull());
 });
 
-it("closes the month's details of an entry the feed no longer has, and gives the focus to its day", async () => {
+it("waits while the focus is on an entry of the grid", async () => {
+  week();
+  act(() => screen.getByRole("button", { name: "10:00–10:29 Kurztermin Beta" }).focus());
+  await timeToReadAgain([alpha]);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("waits while an entry's details in the month are open", async () => {
   render(createElement(CourseCalendar, {
     courseId: "course-1", initialAnchor: "2026-08-10", initialView: "month",
     initialResult: { kind: "available", events: [alpha, beta] },
   }));
   await act(async () => fireEvent.click(screen.getByRole("button", { name: /Kurztermin Beta — Details anzeigen/u })));
-  const details = screen.getByRole("article", { name: "Termindetails: Kurztermin Beta" });
-  await vi.waitFor(() => expect(document.activeElement).toBe(details));
-
-  await readAgain([alpha]);
-  expect(screen.queryByRole("article", { name: /Termindetails/u })).toBeNull();
-  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Woche für Mittwoch, 12. August öffnen" })));
+  act(() => screen.getByRole("button", { name: "Nächster Monat" }).focus());
+  await timeToReadAgain([alpha]);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.getByRole("article", { name: "Termindetails: Kurztermin Beta" })).toBeTruthy();
 });
 
-it("closes the open details of an entry the feed no longer has, rather than show another one in its place", async () => {
-  const note = (title: string, location: string) => ({ ...entry("", title, location, ""), uid: "" });
-  const [a, b] = [note("Hinweis A", "A100"), note("Hinweis B", "B200")];
-  render(createElement(CourseCalendar, {
-    courseId: "course-1", initialAnchor: "2026-08-10", initialView: "week",
-    initialResult: { kind: "available", events: [a, b] },
-  }));
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "10:00–10:29 Hinweis A" })));
-  const details = await screen.findByRole("dialog", { name: "Hinweis A" });
-  act(() => details.focus());
-
-  await readAgain([b]);
-  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("region", { name: "Wochenkalender" })));
-});
-
-it("brings a focused entry back into view when its own day sets it in another column", async () => {
+it("drops an answer that arrives once an entry's details have been opened, and asks again later", async () => {
   week();
-  const focused = screen.getByRole("button", { name: "10:00–10:29 Kurztermin Beta" });
-  act(() => focused.focus());
-  const scrolled = vi.spyOn(focused, "scrollIntoView");
+  let answer!: (response: Response) => void;
+  vi.mocked(fetch).mockReset().mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now + 11 * 60_000);
+  await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+  expect(fetch).toHaveBeenCalledTimes(1);
 
-  // Alpha gone, Beta moves from the second column to the first; the day stays as wide as it was.
-  await readAgain([beta, entry("other", "Anderer Termin", "", "")]);
-  expect(document.activeElement).toBe(focused);
-  expect(scrolled).toHaveBeenCalled();
-});
-
-it("closes the month's details of an entry moved out of its day's first three", async () => {
-  const at = (uid: string, title: string, hour: string) =>
-    ({ ...entry(uid, title, "", ""), start: `2026-08-12T${hour}:00:00.000Z`, end: `2026-08-12T${hour}:30:00.000Z` });
-  const three = [at("one", "Erster", "09"), at("two", "Zweiter", "10"), at("three", "Dritter", "11")];
-  render(createElement(CourseCalendar, {
-    courseId: "course-1", initialAnchor: "2026-08-10", initialView: "month",
-    initialResult: { kind: "available", events: three },
-  }));
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: /Dritter — Details anzeigen/u })));
-  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("article", { name: "Termindetails: Dritter" })));
-
-  await readAgain([at("early", "Früher", "08"), ...three]);
-  expect(screen.queryByRole("article", { name: /Termindetails/u })).toBeNull();
-  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Woche für Mittwoch, 12. August öffnen" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "10:00–10:29 Kurztermin Beta" })));
+  await act(async () => answer(Response.json({ events: [alpha] })));
+  expect(screen.getByRole("dialog", { name: "Kurztermin Beta" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "10:00–10:29 Kurztermin Beta" })).toBeTruthy();
+  clock.mockRestore();
 });
