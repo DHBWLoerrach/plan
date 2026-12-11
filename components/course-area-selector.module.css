@@ -106,7 +106,7 @@
 }
 
 .content[data-modality="keyboard"] .item[data-highlighted] {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 

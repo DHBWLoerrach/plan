@@ -22,6 +22,8 @@
    phase bars and the theory colour would mean a phase. */
 .lane[data-edited] { border-bottom: 2px solid var(--gray-strong); }
 .laneLabel { position: sticky; left: 0; z-index: 4; display: inline-block; margin: 0 0 .25rem; padding: 0 .5rem; background: rgb(255 255 255 / .9); font-size: .82rem; font-weight: 700; }
+.laneLabel a { color: var(--red-dark); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2rem; }
+.laneLabel a:hover { text-decoration-thickness: 2px; }
 
 .phaseTrack { position: relative; height: 2.4rem; }
 .phase { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; border: 1px solid; font-size: .74rem; white-space: nowrap; }
@@ -44,14 +46,14 @@ button.phase:focus-visible { z-index: 5; outline: 3px solid var(--focus); outlin
 .junctionGesture { display: contents; }
 .junctionControl { position: absolute; inset: 0; pointer-events: none; }
 .junctionTrack { height: 100%; pointer-events: none; }
-.junctionThumb { width: 14px; height: calc(100% + 10px); pointer-events: auto; cursor: ew-resize; touch-action: none; }
-.junctionThumb::before { content: ""; position: absolute; inset: 0 4px; background: var(--ink); border-radius: 3px; box-shadow: 0 0 0 2px #fff; }
-.junctionThumb:hover::before, .junctionThumb[data-dragging]::before { background: var(--red); inset: 0 3px; }
+.junctionThumb { width: 24px; height: calc(100% + 10px); pointer-events: auto; cursor: ew-resize; touch-action: none; }
+.junctionThumb::before { content: ""; position: absolute; inset: 0 9px; background: var(--ink); border-radius: 3px; box-shadow: 0 0 0 2px #fff; }
+.junctionThumb:hover::before, .junctionThumb[data-dragging]::before { background: var(--red); inset: 0 8px; }
 .junctionThumb:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .eventsRoot { position: relative; }
 .eventTrack { position: relative; margin-top: .3rem; }
-.event { position: absolute; display: flex; align-items: center; box-sizing: border-box; min-width: 14px; height: 24px; padding: 0 .35rem; overflow: hidden; border: 1px solid var(--gray-strong); border-radius: 3px; background: #fff; color: var(--ink); font: inherit; font-size: .72rem; text-align: left; white-space: nowrap; cursor: grab; touch-action: none; }
+.event { position: absolute; display: flex; align-items: center; box-sizing: border-box; min-width: 24px; height: 24px; padding: 0 .35rem; overflow: hidden; border: 1px solid var(--gray-strong); border-radius: 3px; background: #fff; color: var(--ink); font: inherit; font-size: .72rem; text-align: left; white-space: nowrap; cursor: grab; touch-action: none; }
 .event[data-provisional] { border-style: dashed; }
 .event[data-readonly] { cursor: default; opacity: .85; touch-action: auto; }
 .event[data-dragging], .event[data-resizing] { z-index: 5; box-shadow: 0 2px 8px rgb(0 0 0 / .25); cursor: grabbing; }
@@ -60,7 +62,8 @@ button.phase:focus-visible { z-index: 5; outline: 3px solid var(--focus); outlin
 .eventEdge { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: ew-resize; }
 .event[data-selected] { z-index: 4; overflow: visible; border-width: 2px; }
 /* The pointer's position sets the end, so the handle hangs below the chip exactly where the event ends; a narrow chip is wider than its days. */
-.event[data-selected] .eventEdge { top: calc(100% - 2px); right: auto; bottom: auto; left: calc(var(--span-end) - 8px); width: 12px; height: 11px; border-radius: 0 0 3px 3px; background: var(--ink); box-shadow: 0 0 0 2px #fff; }
+.event[data-selected] .eventEdge { top: calc(100% - 2px); right: auto; bottom: auto; left: calc(var(--span-end) - 14px); width: 24px; height: 12px; background: transparent; }
+.event[data-selected] .eventEdge::before { content: ""; position: absolute; top: 0; left: 6px; width: 12px; height: 11px; border-radius: 0 0 3px 3px; background: var(--ink); box-shadow: 0 0 0 2px #fff; }
 .endField { display: flex; align-items: center; gap: .5rem; }
 .endField input { min-height: 2.1rem; padding: .2rem .4rem; border: 1px solid var(--field-border); font: inherit; }
 .endField input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -86,24 +89,36 @@ button.phase:focus-visible { z-index: 5; outline: 3px solid var(--focus); outlin
 .changesHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; }
 .changesActions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .changesActions [aria-disabled] { opacity: .55; cursor: default; }
-.changeList { margin: .25rem 0 0; padding-left: 1.25rem; }
+.changeList { margin: .25rem 0 0; padding-left: 1.25rem; list-style: decimal; }
 .changeList > li { margin-bottom: .5rem; }
 .changeList p { margin: 0; }
-.changeList ul { margin: .2rem 0 0; padding-left: 1.1rem; color: var(--gray-strong); font-size: .88rem; }
+.changeList ul { margin: .2rem 0 0; padding-left: 1.1rem; list-style: disc; color: var(--gray-strong); font-size: .88rem; }
 .affected { margin-top: .75rem; }
 .affected h4, .affected h3 { margin: 0 0 .25rem; font-size: .92rem; }
 .outdated { margin: 0; padding: .6rem .8rem; border: 1px solid var(--warning-border); background: var(--warning-bg); }
-.affected ul { margin: 0; padding-left: 1.25rem; }
+.affected ul { margin: 0; padding-left: 1.25rem; list-style: disc; }
 .deviations { grid-column: 1 / -1; padding: .85rem 1rem; border: 1px solid var(--line); background: var(--surface); }
 .deviations h3 { margin: 0 0 .25rem; font-size: 1rem; }
-.deviationList { margin: .5rem 0 0; padding-left: 1.25rem; }
+.deviationList { margin: .5rem 0 0; padding-left: 1.25rem; list-style: disc; }
 .deviationList > li { margin-bottom: .4rem; }
 .deviationList p { margin: 0; }
-.deviationList ul { margin: .2rem 0 0; padding-left: 1.1rem; color: var(--gray-strong); font-size: .88rem; }
+.deviationList ul { margin: .2rem 0 0; padding-left: 1.1rem; list-style: circle; color: var(--gray-strong); font-size: .88rem; }
 .openPoints { margin-top: .75rem; padding: .6rem .8rem; border: 1px solid var(--warning-border); background: var(--warning-bg); color: var(--ink); }
 .openPoints p { margin: 0 0 .25rem; }
-.openPoints ul { margin: 0; padding-left: 1.1rem; }
+.openPoints ul { margin: 0; padding-left: 1.1rem; list-style: disc; }
 
 .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .35); }
 .dialog { position: fixed; top: 50%; left: 50%; z-index: 20; width: min(36rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.25rem 1.5rem; transform: translate(-50%, -50%); border: 0; background: #fff; box-shadow: 0 10px 40px rgb(0 0 0 / .3); }
 .dialog h2 { margin-top: 0; }
+
+.phase, .legend span, .today span { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+
+@media (forced-colors: active) {
+  .phase[data-phase="theory"], .legend [data-phase="theory"] { border: 2px solid CanvasText; }
+  .phase[data-phase="practice"], .legend [data-phase="practice"] { border: 1px solid CanvasText; }
+  .today span { border: 1px solid CanvasText; }
+  .junctionThumb::before { border: 2px solid ButtonText; background: ButtonText; }
+  .junctionThumb:hover::before, .junctionThumb[data-dragging]::before { border-color: Highlight; background: Highlight; }
+  .event[data-selected] .eventEdge::before { border: 2px solid ButtonText; background: ButtonText; }
+  .dialog { border: 2px solid CanvasText; }
+}

@@ -18,7 +18,7 @@
      there, --ink only 2.5:1. */
   --ink-strong: #1a1a1a; --focus: var(--ink-strong);
   /* Greys between the lines and the text: --gray-mid still holds 3:1 against white and so can edge a control,
-     --gray-light cannot and only fills what is out of use. Placeholders stay lighter than entered text yet hold 4.5:1. */
+     --gray-light cannot and stays decorative (hairlines). Placeholders stay lighter than entered text yet hold 4.5:1. */
   --gray-mid: #86929a; --gray-light: #b3bcc1; --placeholder: #6a737a;
   --line-strong: #d4d8da; --line-subtle: #eeeeee;
   --surface-subtle: #fafafa; --surface-hover: #eceeef; --surface-pressed: #e2e5e6;
@@ -70,8 +70,8 @@ input[type="checkbox"], input[type="radio"] { width: 1.05rem; height: 1.05rem; f
 input:focus, select:focus, textarea:focus { border-color: var(--gray); }
 
 [role="alert"] { margin: 0; color: var(--error); }
-[role="alert"] ul { margin: .25rem 0 0; padding-left: 1.2rem; }
-[role="alert"] a { color: inherit; font-weight: 700; }
+[role="alert"] ul { margin: .25rem 0 0; padding-left: 1.2rem; list-style: disc; }
+[role="alert"] a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: .2rem; }
 p[role="status"] { margin: 0; color: var(--success); }
 
 .skip-link { position: fixed; top: -5rem; left: 1rem; z-index: 2; padding: .6rem 1rem; background: var(--red); color: #fff; font-weight: 700; }
@@ -133,7 +133,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 .account-menu__panel:popover-open { display: flex; flex-direction: column; gap: .75rem; padding: .9rem 1rem 1rem; }
 .account-menu__signed-in { margin: 0; color: var(--gray); font-size: .85rem; overflow-wrap: anywhere; }
 .account-menu__signed-in strong { display: block; color: var(--ink); }
-.account-menu__panel a { display: block; padding-top: .75rem; border-top: 1px solid var(--line); font-size: .95rem; }
+.account-menu__panel a { display: block; padding-top: .75rem; border-top: 1px solid var(--line); font-size: .95rem; text-decoration: underline; text-underline-offset: .25rem; }
 .account-menu__panel a:hover { color: var(--red); }
 .account-menu__panel form { margin: 0; }
 .account-menu__panel .button { width: 100%; }
@@ -220,24 +220,24 @@ p[role="status"] { margin: 0; color: var(--success); }
 .course-area-content[inert] { opacity: .5; transition: opacity .15s ease; }
 
 .filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.3rem; margin-top: 1.5rem; }
-.filter-actions > a:not(.text-link) { color: var(--gray); font-size: .9rem; text-underline-offset: .25rem; }
+.filter-actions > a:not(.text-link) { color: var(--gray); font-size: .9rem; text-decoration: underline; text-underline-offset: .25rem; }
 
 
-.button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .6rem 1.15rem; border: 0; background: var(--red); color: #fff; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; transition: background-color .15s ease; }
-.button:hover { background: var(--red-dark); }
-.button:disabled { background: var(--gray-light); cursor: default; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .6rem 1.15rem; border: 1px solid transparent; background: var(--red); color: #fff; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; transition: background-color .15s ease; }
+.button:hover:not(:disabled) { background: var(--red-dark); }
 .button--ghost { background: #fff; color: var(--ink); border: 1px solid var(--field-border); }
-.button--ghost:hover { background: var(--surface-hover); }
+.button--ghost:hover:not(:disabled) { background: var(--surface-hover); }
+.button:disabled { border-color: var(--line-strong); background: var(--surface); color: var(--gray-strong); cursor: default; }
 /* A destructive action is not distinguished by a second shade of red: DHBW red is already the primary colour, and
    two filled reds would be easy to confuse at a glance. Shape carries the distinction instead: the action that moves
    forward is filled, while the destructive one is outlined. It remains unambiguous without looking more inviting
    than the safe path. The label and confirmation always carry the meaning themselves; colour never does. */
 .button--danger { background: #fff; color: var(--error); border: 2px solid var(--error); }
-.button--danger:hover { background: var(--error); color: #fff; }
+.button--danger:hover:not(:disabled) { background: var(--error); color: #fff; }
 .button--danger:disabled { background: #fff; color: var(--gray); border-color: var(--field-border); }
 .button--compact { min-height: 2.3rem; padding: .4rem .75rem; font-size: .88rem; }
 
-.text-link { color: var(--red); font-weight: 700; font-size: .92rem; text-decoration-thickness: 1px; text-underline-offset: .25rem; }
+.text-link { color: var(--red); font-weight: 700; font-size: .92rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .25rem; }
 .text-link[aria-current] { color: var(--ink); text-decoration-thickness: 3px; text-decoration-color: var(--red); }
 
 .empty-note { padding: 1rem; background: #fff; border: 1px solid var(--line); color: var(--gray); }
@@ -259,6 +259,11 @@ p[role="status"] { margin: 0; color: var(--success); }
 .course-list dt { color: var(--gray); }
 .course-list dd { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; }
 .course-list dd span { padding: .12rem .45rem; background: var(--surface); border: 1px solid var(--line); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88rem; }
+.cut-links { margin: 1.25rem 0 0; }
+.cut-links h2 { margin: 0 0 .45rem; color: var(--gray-strong); font-size: .9rem; font-weight: 700; }
+.cut-links ul { display: flex; flex-wrap: wrap; gap: .35rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+.cut-links a { display: inline-flex; align-items: center; min-height: 2.25rem; color: var(--red-dark); font-weight: 700; font-size: .92rem; text-decoration: underline; text-underline-offset: .25rem; }
+.cut-links a:hover { color: var(--red); }
 .plan-detail section { margin-top: 2rem; }
 /* Open points are counted in the line above them, so they are set as the list they are rather than as loose lines. */
 .issue-list { margin: .4rem 0 0; padding-left: 1.25rem; list-style: disc; }
@@ -467,7 +472,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 .provisional { display: block; width: max-content; margin-top: .35rem; padding: .1rem .45rem; background: var(--warning-bg); border: 1px solid var(--warning-border); color: var(--warning); font-size: .75rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 
 .plan-detail__back { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-.plan-detail__back a { color: var(--red); font-weight: 700; text-underline-offset: .25rem; }
+.plan-detail__back a { color: var(--red); font-weight: 700; text-decoration: underline; text-underline-offset: .25rem; }
 
 .not-found { max-width: 45rem; padding: 5rem 0; }
 .not-found h1 { margin: 0; font-size: clamp(2.3rem, 6vw, 3.8rem); font-weight: 800; }
@@ -636,8 +641,8 @@ p[role="status"] { margin: 0; color: var(--success); }
   .day-picker__day[data-selected][data-marked]::after { background: HighlightText; }
 }
 /* Below the sticky course column, above the entries: the line passes behind the course names when the grid scrolls. */
-.day-grid__now { position: absolute; top: 0; bottom: 0; left: calc(var(--day-grid-label) + (100% - var(--day-grid-label)) * var(--day-grid-now)); z-index: 1; border-left: 2px solid var(--ink-strong); translate: -1px 0; pointer-events: none; }
-.day-grid__now span { position: absolute; top: .25rem; left: 0; padding: 0 .3rem; background: var(--ink-strong); color: #fff; font-size: .7rem; font-weight: 700; line-height: 1.2rem; }
+.day-grid__now { position: absolute; top: 0; bottom: 0; left: calc(var(--day-grid-label) + (100% - var(--day-grid-label)) * var(--day-grid-now)); z-index: 1; border-left: 2px solid var(--ink); translate: -1px 0; pointer-events: none; }
+.day-grid__now span { position: absolute; top: .25rem; left: 0; padding: 0 .3rem; background: var(--ink); color: #fff; font-size: .7rem; font-weight: 700; line-height: 1.2rem; }
 @media (forced-colors: active) {
   .day-grid__trigger { border: 1px solid CanvasText; border-left-width: .2rem; }
   .day-grid__trigger[data-open] { border-width: 2px; border-left-width: .2rem; border-color: Highlight; }
@@ -659,7 +664,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 /* A long description rests as its first line and opens into the rest. The marker is drawn rather than written, as on
    the other disclosures, because the element already tells assistive technology whether it is open. */
 .today-description { margin: .1rem 0 0; color: var(--gray); font-size: .85rem; }
-.today-description > summary { display: flex; align-items: baseline; gap: .45rem; cursor: pointer; list-style: none; }
+.today-description > summary { display: flex; align-items: center; gap: .45rem; min-height: 1.5rem; cursor: pointer; list-style: none; }
 .today-description > summary::-webkit-details-marker { display: none; }
 .today-description > summary::after {
   content: ""; flex: none; align-self: center; width: .4rem; height: .4rem;
@@ -692,13 +697,13 @@ p[role="status"] { margin: 0; color: var(--success); }
 .course-filter label { display: flex; align-items: center; gap: .45rem; min-height: 2.25rem; padding: .2rem .55rem; border: 1px solid var(--field-border); background: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9rem; cursor: pointer; }
 .course-filter label:hover { background: var(--surface); }
 /* The keyboard focus rings the whole option instead of the small box inside it: the ring is then as large as the
-   target it names, and it stays black, so no focus is ever read as the red of a theory phase. */
+   target it names, and stays in the dark focus colour. */
 .course-filter label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .course-filter label:has(:focus-visible) input { outline: none; }
 /* The box inside the option steps back behind the frame around it and lets the tick carry the state: two frames of
    the same weight would read as two controls. It stays at 3:1 against its face all the same (WCAG 1.4.11), while the
-   frame of the option holds 4.29:1. The tick is dark and neutral — red marks the theory phase on this page and must
-   not mark a selection as well. */
+   frame of the option holds 4.29:1. The tick stays dark and neutral — the red hue on this page belongs to the theory
+   phase and the edited column. */
 .course-filter input { appearance: none; width: 1.1rem; height: 1.1rem; border: 1px solid var(--gray-mid); background: #fff; }
 .course-filter input:checked { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23333333' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.4l3.1 3.1 5.9-6'/%3E%3C/svg%3E") center / 1rem no-repeat; }
 /* A forced-colours mode replaces colours but not images, so there the native control is the one that stays legible. */
@@ -796,7 +801,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 .generated-form__actions .button { margin-left: auto; }
 @media (max-width: 560px) { .generated-form__actions .button { margin-left: 0; width: 100%; } }
 /* What the application proposes is marked as a proposal, in the neutral tone of a state — not in red, which on this
-   page belongs to the theory phase and to the actions. */
+   page belongs to the actions, nor in the theory colour of a phase. */
 .proposal-tag { padding: .1rem .5rem; background: var(--surface); border: 1px solid var(--line); color: var(--gray-strong); font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .period-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .period-field label { display: block; margin-bottom: .35rem; font-weight: 700; font-size: .9rem; }
@@ -812,6 +817,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 .start-phase__options label { display: flex; align-items: flex-start; gap: .6rem; padding: .75rem .85rem; border: 1px solid var(--field-border); background: #fff; cursor: pointer; }
 .start-phase__options label:hover { background: var(--surface); }
 .start-phase__options label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.start-phase__options label:has(:focus-visible) input { outline: none; }
 .start-phase__options label:has(:checked) { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
 .start-phase__options label span { display: grid; gap: .15rem; }
 .start-phase__note { color: var(--gray); font-size: .87rem; }
@@ -851,6 +857,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 /* Both set `display`, which would otherwise outrank the `hidden` attribute a confirmation toggles them with. */
 .button[hidden], .confirm-region[hidden] { display: none; }
 .confirm-region p { margin: 0; }
+.confirm-region ul, .notice ul { margin: .25rem 0 0; padding-left: 1.25rem; list-style: disc; }
 .confirm-region .button { justify-self: start; }
 .password-link-reveal { display: grid; gap: .6rem; padding: 1rem 1.1rem; border: 1px solid var(--warning-border); border-left-width: 4px; background: var(--warning-bg); color: var(--ink); }
 .password-link-reveal p { margin: 0; }
@@ -862,7 +869,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 .site-footer strong { color: var(--ink); }
 .site-footer__brand a { text-decoration: underline; text-underline-offset: .25rem; }
 .site-footer nav { gap: .6rem 1.3rem; }
-.site-footer nav a { text-underline-offset: .25rem; }
+.site-footer nav a { text-decoration: underline; text-underline-offset: .25rem; }
 .site-footer a:hover { color: var(--red); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

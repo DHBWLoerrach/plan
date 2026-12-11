@@ -101,7 +101,7 @@ a.item:not([aria-current]):hover {
 }
 
 .item:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 

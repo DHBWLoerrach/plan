@@ -40,7 +40,7 @@ type Focus = { kind: "phase" | "event" | "junction"; id: string } | null;
 
 const eventRowHeight = 30;
 /** The narrowest a date is drawn, as `.event`'s `min-width`; lanes are stacked by the same width, so nothing touches. */
-const eventMinWidth = 14;
+const eventMinWidth = 24;
 const monthFormatter = new Intl.DateTimeFormat("de-DE", { month: "short", timeZone: "UTC" });
 
 function eventLabel(event: PlanEvent): string {

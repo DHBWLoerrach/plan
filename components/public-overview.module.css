@@ -22,7 +22,7 @@
 .suggestion { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .1rem .75rem; margin: 0 .35rem; padding: .6rem .75rem; color: var(--ink); font-size: 1.05rem; text-decoration: none; cursor: pointer; }
 /* The tint alone would not hold 3:1 against the list; the red edge does, for the pointer as well as the keys. */
 .suggestion[data-highlighted] { background: var(--red-tint); box-shadow: inset 3px 0 0 var(--red); }
-.suggestions[data-modality="keyboard"] .suggestion[data-highlighted] { outline: 2px solid var(--ink); outline-offset: -2px; }
+.suggestions[data-modality="keyboard"] .suggestion[data-highlighted] { outline: 2px solid var(--focus); outline-offset: -2px; }
 .suggestion strong { font-weight: 700; }
 .suggestion > span { min-width: 0; overflow-wrap: anywhere; }
 .suggestionCode { font-weight: 700; }
@@ -55,7 +55,7 @@
 .arrowHint { visibility: hidden; width: fit-content; margin: 0 0 .35rem auto; padding: .15rem .5rem; background: var(--ink); color: #fff; font-size: .8rem; }
 .tableView:has(a:focus-visible) .arrowHint { visibility: visible; }
 .archived { margin: 1rem 0 0; padding: .7rem .9rem; border-left: 3px solid var(--practice-edge); background: var(--surface); }
-.archived a { color: var(--red-dark); font-weight: 700; }
+.archived a { color: var(--red-dark); font-weight: 700; text-decoration: underline; text-underline-offset: .2rem; }
 .tableWrap { position: relative; overflow-x: auto; border: 1px solid var(--line); }
 .table { width: 100%; min-width: calc(7rem + var(--years, 3) * 10rem); table-layout: fixed; border-collapse: collapse; background: #fff; text-align: left; }
 .table th, .table td { padding: .7rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -76,7 +76,7 @@
    it covers. The rows stack, so a further line, like a change mark, finds its place below the status. */
 .chip { display: grid; align-content: start; gap: .15rem; margin: -.35rem -.5rem; padding: .35rem .5rem; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 .chip:hover { background: var(--surface); }
-.chip:focus-visible { outline: 3px solid var(--ink); outline-offset: 0; }
+.chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
 .chipCode { justify-self: start; color: var(--red-dark); font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2rem; }
 .chip:hover .chipCode { text-decoration-thickness: 2px; }
 .chipStatus { display: flex; align-items: center; gap: .4rem; color: var(--gray-strong); font-size: .82rem; }
@@ -107,3 +107,9 @@
 .secondaryAction { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .6rem 1.15rem; border: 1.5px solid var(--red); color: var(--red-dark); font-weight: 700; text-decoration: none; }
 .secondaryAction:hover { background: var(--red-tint); }
 .emptyActions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .3rem; }
+
+@media (forced-colors: active) {
+  .suggestion[data-highlighted] { background: Highlight; color: HighlightText; outline: 2px solid Highlight; outline-offset: -2px; box-shadow: none; }
+  .suggestion[data-highlighted] .suggestionDetail { color: HighlightText; }
+  .chipStatus::before { forced-color-adjust: none; }
+}

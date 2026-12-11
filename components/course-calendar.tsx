@@ -38,9 +38,10 @@ type CalendarRequest = { anchor: string; view: CourseCalendarView; announce: boo
 const refreshInterval = 10 * 60 * 1_000;
 const pixelsPerMinute = 1.1;
 /** Title and time on two lines, with the padding and border of an entry, need this height. A shorter entry sets both on
- * one line, time first, and leaves out room and description, which would only take the title's place there; its
- * details, opened on the entry itself, give them in full. */
+ * one line, time first; room and description only fit from `detailEventPixels` up and are always in the entry's details. */
 const twoLineEventPixels = 40;
+/** Room for title, time and at least one line of location or description; shorter entries show those in their details. */
+const detailEventPixels = 62;
 /** The least height an entry is drawn with, enough for one line and a target to press (WCAG 2.5.8), and the gap kept
  * below it. */
 const minimumEventPixels = 24;
@@ -55,10 +56,10 @@ const minutesPerDay = 24 * 60;
 /** A day of the month shows this many entries, and a button to the week for the rest. */
 const visibleEventsPerDay = 3;
 /* The height of one all-day entry including the gap beneath it, and the padding the slot holding them adds — what
-   `.allDayEvent` and `.allDaySlot` are given in the stylesheet. Both columns of the week are set from here, so the
-   time scale beside the days keeps standing at the height the days themselves begin at. */
-const allDayRowPixels = 28;
-const allDaySlotPadding = 8;
+   `.allDayEvent` and `.allDaySlot` are given in the stylesheet, in rem so enlarged text never clips. Both columns of
+   the week are set from here, so the time scale beside the days keeps standing at the height the days begin at. */
+const allDayRowRems = 1.8;
+const allDaySlotPaddingRems = 0.35;
 const dayFormatter = new Intl.DateTimeFormat("de-DE", {
   timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric",
 });
@@ -78,7 +79,8 @@ function date(value: string): Date {
 }
 
 function allDaySlotHeight(rows: number): string {
-  return `${rows * allDayRowPixels + allDaySlotPadding}px`;
+  // Include the 1px bottom border of `.allDaySlot` / `.allDaySpacer` (`border-box`) so top and bottom padding stay equal.
+  return `calc(${(rows * allDayRowRems + allDaySlotPaddingRems).toFixed(2)}rem + 1px)`;
 }
 
 /**
@@ -242,7 +244,7 @@ function WeekCalendar({ events, anchor, today, onOpenList }: {
                     : <time dateTime={event.start}>{eventTime(event)}</time>}
                   {" "}<span className={styles.weekEventTitle}>{event.title}</span>
                 </EntryDetailsTrigger>
-                {short ? null : <EventDetails event={event} />}
+                {height < detailEventPixels ? null : <EventDetails event={event} />}
               </article>;
             })}
           </div>

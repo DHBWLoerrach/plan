@@ -150,7 +150,7 @@ export default async function CoursesPage({ searchParams }: PageProps<"/intern/k
     {/* The region stays focusable throughout, although it only scrolls on a narrow display: whether it does is decided
         by the stylesheet, and a focus stop that is there once too often is the harmless half of that — one missing on
         a display that scrolls would leave the table unreachable by keyboard (BARRIEREFREIHEIT.md). */}
-    {courses.length ? <><div className="matrix-wrap course-table-wrap" tabIndex={0}><table className="course-table"><thead><tr><CourseHeaders sort={sort} direction={direction} filters={filters} /></tr></thead>
+    {courses.length ? <><div className="matrix-wrap course-table-wrap" role="region" aria-label="Kursliste, seitlich scrollbar" tabIndex={0}><table className="course-table"><thead><tr><CourseHeaders sort={sort} direction={direction} filters={filters} /></tr></thead>
       <tbody>{courses.map((course) => <tr key={course.id}><CourseCells course={course} namesArea={filters.responsibility === "all"} /></tr>)}</tbody>
     </table></div>
       {/* What the empty cells of the date column mean, and only where there are any: with every listed course

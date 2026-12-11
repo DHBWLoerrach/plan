@@ -6,16 +6,16 @@
 /* A course code may run to 32 characters without a space, and must still break inside the narrowest page. */
 .head > * { max-width: 100%; }
 .facts > *, .parallels li { min-width: 0; overflow-wrap: anywhere; }
-.back { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; color: var(--red-dark); font-weight: 700; text-underline-offset: .25rem; }
+.back { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; color: var(--red-dark); font-weight: 700; text-decoration: underline; text-underline-offset: .25rem; }
 .back svg, .parallels svg, .compare svg, .copy svg { width: 1.1rem; height: 1.1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .head :global(.eyebrow) { margin: 0; }
 .head h1 { max-width: 40ch; margin: 0; font-size: clamp(1.9rem, 4vw, 2.6rem); font-weight: 800; line-height: 1.1; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .facts { display: flex; flex-wrap: wrap; gap: .3rem 1.25rem; margin: 0; font-size: 1.05rem; }
 .parallels { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .5rem; margin: 0; }
 .parallels ul { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0; padding: 0; list-style: none; }
-.parallels a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--red-dark); font-weight: 700; text-underline-offset: .2rem; }
+.parallels a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--red-dark); font-weight: 700; text-decoration: underline; text-underline-offset: .2rem; }
 .compare { margin: 0; overflow-wrap: anywhere; }
-.compare a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; color: var(--red-dark); font-weight: 700; text-underline-offset: .2rem; }
+.compare a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; color: var(--red-dark); font-weight: 700; text-decoration: underline; text-underline-offset: .2rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .2rem; }
 .actions .copy { gap: .5rem; border: 1.5px solid var(--red); background: #fff; color: var(--red-dark); }
 .actions .copy:hover { background: var(--red-tint); }
@@ -108,7 +108,7 @@ p.copied { margin: 0; color: var(--gray-strong); }
 /* At least 28 by 28 pixels, wider over a long date; never beyond the track. */
 .markButton { --target: max(1.75rem, var(--span)); position: absolute; z-index: 4; top: calc(var(--lane-top) + var(--level) * var(--lane-pitch)); left: clamp(0px, calc(var(--center) - var(--target) / 2), calc(100% - var(--target))); width: var(--target); height: var(--lane-pitch); padding: 0; border: 0; background: transparent; cursor: pointer; }
 .markButton:hover { background: rgb(0 0 0 / .06); }
-.markButton:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.markButton:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 
 p.selection { margin: 0; color: var(--ink); padding: .6rem 1.25rem .75rem; border-top: 1px solid var(--line); }
 .note { margin: 0; color: var(--gray-strong); font-size: .95rem; }
