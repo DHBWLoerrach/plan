@@ -332,7 +332,7 @@ describe("entries running overnight", () => {
     expect(eventsDuringCalendarDay([late], "2026-12-11")).toEqual([late]);
     expect(calendarEventDateTimeOnDay(late, "2026-12-11")).toBe("2026-12-11T00:00:30");
     expect(calendarEventTimeOnDay(late, "2026-12-11")).toBe("bis 00:00:30");
-    expect(calendarEventTimeOnDay(late, "2026-12-10")).toBe("23:00–00:00:30");
+    expect(calendarEventTimeOnDay(late, "2026-12-10")).toBe("23:00\u00a0– 11.12., 00:00:30");
     expect(calendarEventDateTimeOnDay({ ...late, start: "2026-12-11T09:00:15.000Z" }, "2026-12-11")).toBe("2026-12-11T09:00:15");
     // The seconds come from the feed itself.
     const [parsed] = parseCourseCalendar(calendar("BEGIN:VEVENT\r\nUID:late\r\nSUMMARY:Spät\r\nDTSTART:20261210T220000Z\r\nDTEND:20261210T230030Z\r\nEND:VEVENT"));
@@ -341,8 +341,18 @@ describe("entries running overnight", () => {
       .toEqual(["2026-12-11"]);
   });
 
+  it("name the day they end on where it is a later one", () => {
+    expect(calendarEventTimeOnDay(throughDay, "2026-12-10")).toBe("08:00\u00a0– 12.12., 18:00");
+    expect(calendarEventTimeOnDay(throughDay)).toBe("08:00\u00a0– 12.12., 18:00");
+    expect(calendarEventTimeOnDay(overnight, "2026-12-10")).toBe("22:00\u00a0– 11.12., 02:00");
+    // Midnight closes the day it begins on, so the clock times say it all.
+    expect(calendarEventTimeOnDay(toMidnight, "2026-12-10")).toBe("20:00–00:00");
+    expect(calendarEventTimeOnDay(at("day", "2026-12-10T00:00", "2026-12-11T00:00"), "2026-12-10")).toBe("00:00\u00a0– 11.12., 00:00");
+    expect(calendarEventTimeOnDay(at("long", "2026-12-10T20:00", "2026-12-12T00:00"), "2026-12-10")).toBe("20:00\u00a0– 12.12., 00:00");
+    expect(calendarEventTimeOnDay(at("turn", "2026-12-31T22:00", "2027-01-01T02:00"))).toBe("22:00\u00a0– 01.01., 02:00");
+  });
+
   it("say how they run on a later day", () => {
-    expect(calendarEventTimeOnDay(overnight, "2026-12-10")).toBe("22:00–02:00");
     expect(calendarEventTimeOnDay(overnight, "2026-12-11")).toBe("bis 02:00");
     expect(calendarEventTimeOnDay(throughDay, "2026-12-11")).toBe("ganztägig");
     expect(calendarEventTimeOnDay(throughDay, "2026-12-12")).toBe("bis 18:00");

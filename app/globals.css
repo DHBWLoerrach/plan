@@ -522,7 +522,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 .now-board__heading { margin: 0 0 .4rem; color: var(--gray); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .now-board__entries { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
 .now-board__entry { display: grid; grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr); gap: .1rem .75rem; }
-.now-board__time { font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.now-board__time { font-size: .9rem; font-variant-numeric: tabular-nums; }
 .now-board__title { margin: 0; font-weight: 700; font-size: .95rem; overflow-wrap: break-word; }
 .now-board__course { margin-right: .2rem; color: var(--red); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-decoration: none; }
 .now-board__course:hover { text-decoration: underline; text-underline-offset: .25rem; }
@@ -615,7 +615,8 @@ p[role="status"] { margin: 0; color: var(--success); }
 .today-course__note { margin: 0; color: var(--gray); font-size: .9rem; }
 .today-events { display: grid; grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr); gap: .5rem .75rem; margin: 0; padding: 0; list-style: none; }
 .today-event { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr); grid-template-columns: subgrid; gap: .1rem .75rem; }
-.today-event__time { font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.today-event__time { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.event-time__end { display: inline-block; }
 .today-event__title { margin: 0; font-weight: 700; font-size: .95rem; overflow-wrap: break-word; }
 .today-event__detail { margin: .1rem 0 0; color: var(--gray); font-size: .85rem; overflow-wrap: break-word; }
 /* A long description rests as its first line and opens into the rest. The marker is drawn rather than written, as on

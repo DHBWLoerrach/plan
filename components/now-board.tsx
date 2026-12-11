@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
 import { CalendarLocation } from "@/components/calendar-location";
+import { EventTimeText } from "@/components/event-time-text";
 import { berlinCalendarDay } from "@/lib/domain/calendar-day";
 import { minutesFromNowPhrase, runningAndNext } from "@/lib/domain/course-calendar";
 
@@ -26,7 +27,7 @@ export type NowBoardEntry = {
 
 function BoardEntry({ entry, when }: { entry: NowBoardEntry; when: string }) {
   return <li className="now-board__entry" data-entry={entry.key}>
-    <time className="now-board__time" dateTime={entry.dateTime}>{entry.time}</time>
+    <time className="now-board__time" dateTime={entry.dateTime}><EventTimeText text={entry.time} /></time>
     <div>
       <p className="now-board__title">
         <Link className="now-board__course" href={entry.courseHref}>{entry.courseCode}</Link> {entry.title}

@@ -41,6 +41,9 @@ Bereiche, die am gezeigten Tag studieren — heute oder dem Tag in `datum`, der 
 wird für sich nachgeladen, sodass ein langsamer oder nicht erreichbarer Feed nur seine
 eigene Zeile verzögert. Ein Termin, der über Mitternacht läuft, erscheint auf der Seite an jedem
 Tag, den er berührt; die Kalenderansichten der Kursseite führen ihn nur an seinem ersten Tag.
+Auf der Tagesseite nennt seine Zeitangabe am ersten Tag auch den Tag, an dem er endet
+(„08:00 – 12.12., 18:00“), außer er endet genau um die Mitternacht danach und hat nicht selbst
+um Mitternacht begonnen.
 Der Kalender zur Wahl des Tages markiert Tage mit Terminen erst, wenn er einen Monat zeigt,
 nicht schon für ein eingetipptes Datum: Die interne Route `/api/internal/days-with-events?monat=JJJJ-MM&bereich=…`
 liest dafür die Feeds der Kurse, die in diesem Monat und den angrenzenden Kalenderwochen

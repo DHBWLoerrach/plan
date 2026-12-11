@@ -189,15 +189,28 @@ export function daysWithCourseEvents(courses: { studyStart: string; studyEnd: st
     courses.some(({ studyStart, studyEnd, events }) => studyStart <= day && day <= studyEnd && eventsDuringCalendarDay(events, day).length));
 }
 
+/** Between the start and an end on a later day. Its no-break space holds the start to the dash, so that a line too
+    narrow for the whole wraps after the dash; `EventTimeText` keeps the end day with its time where they fit. */
+export const laterEndSeparator = "\u00a0– ";
+
 /**
  * When an entry runs on the one day it is listed under: its clock times, or „ganztägig“ for an all-day entry, which
- * fills that day whether or not it began before it. Given the day, a timed entry that began before it reads as running
- * until its end on that day, or the whole day where it runs past it too. The times are read straight off the stored
- * wall time, so no time zone is involved in writing them.
+ * fills that day whether or not it began before it. A timed entry ending on a later day names that day with its end,
+ * as „08:00 – 12.12., 18:00“, since its clock times alone would read as one day; only an end at the very next midnight
+ * needs none, unless the entry also began at a midnight. Given the day, a timed entry that began before it reads as
+ * running until its end on that day, or the whole day where it runs past it too. The times are read straight off the
+ * stored wall time, so no time zone is involved in writing them.
  */
 export function calendarEventTimeOnDay(event: CalendarEvent, day?: string): string {
   if (event.allDay) return "ganztägig";
   if (day && event.start.slice(0, 10) < day) return event.end.slice(0, 10) > day ? "ganztägig" : `bis ${clockTime(event.end)}`;
+  const endDay = event.end.slice(0, 10);
+  // Not from midnight, though: „00:00–00:00“ would read as no time at all rather than a whole day.
+  const endsAtNextMidnight = endDay === plusDays(event.start.slice(0, 10), 1) && event.end.slice(11, 19) === "00:00:00"
+    && event.start.slice(11, 19) !== "00:00:00";
+  if (endDay > event.start.slice(0, 10) && !endsAtNextMidnight) {
+    return `${clockTime(event.start)}${laterEndSeparator}${endDay.slice(8, 10)}.${endDay.slice(5, 7)}., ${clockTime(event.end)}`;
+  }
   return `${clockTime(event.start)}–${clockTime(event.end)}`;
 }
 

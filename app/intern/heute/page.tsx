@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Fragment, Suspense } from "react";
 
 import { CalendarLocation } from "@/components/calendar-location";
+import { EventTimeText } from "@/components/event-time-text";
 import { CourseAreaSelector } from "@/components/course-area-selector";
 import { DayGridDetails, DayGridEntry } from "@/components/day-grid-details";
 import { DayGridNow } from "@/components/day-grid-now";
@@ -73,7 +74,7 @@ async function CourseDay(props: CourseDayProps) {
   const { note, events } = await readCourseDay(props);
   if (!events) return note;
   return <ol className="today-events">{events.map((event, index) => <li className="today-event" key={`${event.uid}-${event.start}-${index}`}>
-    <time className="today-event__time" dateTime={calendarEventDateTimeOnDay(event, day)}>{calendarEventTimeOnDay(event, day)}</time>
+    <time className="today-event__time" dateTime={calendarEventDateTimeOnDay(event, day)}><EventTimeText text={calendarEventTimeOnDay(event, day)} /></time>
     <div>
       <p className="today-event__title">{event.title}</p>
       <EventLocation value={event.location} />
