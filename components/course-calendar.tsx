@@ -162,7 +162,7 @@ function WeekCalendar({ events, anchor, today, onOpenList }: {
         const placements = calendarEventPlacements(dayEvents.filter((event) => !event.allDay));
         return <section className={`${styles.weekDay}${day === today ? ` ${styles.today}` : ""}`} key={day} aria-labelledby={`calendar-day-${day}`}>
           <h3 id={`calendar-day-${day}`} className={styles.weekDayHeading}>
-            <button type="button" onClick={() => onOpenList(day)} title="Listenansicht ab diesem Tag" aria-label={`${dayWithoutYearFormatter.format(date(day))}: Listenansicht ab diesem Tag öffnen`}>{shortDayFormatter.format(date(day))}</button>
+            <button type="button" onClick={() => onOpenList(day)} aria-current={day === today ? "date" : undefined} title="Listenansicht ab diesem Tag" aria-label={`${dayWithoutYearFormatter.format(date(day))}: Listenansicht ab diesem Tag öffnen`}>{shortDayFormatter.format(date(day))}</button>
           </h3>
           {maxAllDay ? <div className={styles.allDaySlot} style={{ height: allDaySlotHeight(maxAllDay) }}>
             {allDayEvents.map((event, index) => <div className={styles.allDayEvent} key={`${event.uid}-${event.start}-${index}`} title={event.title}>
@@ -232,7 +232,7 @@ function MonthCalendar({ events, anchor, today, onOpenWeek }: {
           const additionalEvents = dayEvents.length - visibleEvents.length;
           return <section className={`${styles.monthDay}${dayIndex === 6 ? ` ${styles.monthDayEnd}` : ""}${day.slice(0, 7) !== month ? ` ${styles.outsideMonth}` : ""}${day === today ? ` ${styles.today}` : ""}`} key={day}>
             <h3>
-              <button type="button" onClick={() => onOpenWeek(day)} aria-label={`Woche für ${dayWithoutYearFormatter.format(date(day))} öffnen`}>{date(day).getUTCDate()}</button>
+              <button type="button" onClick={() => onOpenWeek(day)} aria-current={day === today ? "date" : undefined} aria-label={`Woche für ${dayWithoutYearFormatter.format(date(day))} öffnen`}>{date(day).getUTCDate()}</button>
             </h3>
             <ul>{visibleEvents.map((event, index) => {
               const key = `${day}-${event.uid}-${event.start}-${index}`;

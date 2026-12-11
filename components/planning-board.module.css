@@ -4,13 +4,13 @@
 .intro { margin: 0; color: var(--gray-strong); }
 
 .viewport { position: relative; overflow-x: auto; border: 1px solid var(--line); background: #fff; }
-.viewport:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+.viewport:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .canvas { position: relative; min-width: 100%; padding: 0 0 .75rem; }
 
 .band, .months { position: relative; height: 1.6rem; border-bottom: 1px solid var(--line); font-size: .78rem; color: var(--gray-strong); }
 .band span { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding-left: .4rem; border-left: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
 .months { height: 1.2rem; font-size: .7rem; }
-.months span { position: absolute; top: 0; bottom: 0; padding-left: .2rem; border-left: 1px solid #eee; }
+.months span { position: absolute; top: 0; bottom: 0; padding-left: .2rem; border-left: 1px solid var(--line-subtle); }
 
 /* Today is dark, as on the public course page, with a white seam: in red it would vanish on the theory bars. The line
    is a border, which forced colours and printing without backgrounds both keep; the seam is only an addition. */
@@ -18,7 +18,9 @@
 .today span { position: absolute; top: 0; left: 4px; padding: 0 .25rem; background: var(--ink); color: #fff; font-size: .7rem; font-weight: 700; }
 
 .lane { position: relative; padding: .4rem 0 .2rem; border-bottom: 1px solid var(--line); }
-.lane[data-edited] { background: #fffafa; }
+/* A stronger rule under the edited course parts it from the comparison lanes below, in grey: red would cross the
+   phase bars and the theory colour would mean a phase. */
+.lane[data-edited] { border-bottom: 2px solid var(--gray-strong); }
 .laneLabel { position: sticky; left: 0; z-index: 4; display: inline-block; margin: 0 0 .25rem; padding: 0 .5rem; background: rgb(255 255 255 / .9); font-size: .82rem; font-weight: 700; }
 
 .phaseTrack { position: relative; height: 2.4rem; }
@@ -29,14 +31,14 @@
 .phase[data-phase="practice"] { background: var(--practice); border-color: var(--practice-edge); }
 /* Dark rather than ochre, which would vanish on the theory bars (1.8:1); it holds 3.4:1 there and far more on grey.
    It is drawn inside the bar rather than as its outline, so the focus ring does not replace it. */
-.phase[data-differs]::after { content: ""; position: absolute; inset: 5px; border: 2px dashed #1a1a1a; pointer-events: none; }
+.phase[data-differs]::after { content: ""; position: absolute; inset: 5px; border: 2px dashed var(--ink-strong); pointer-events: none; }
 /* The mark reaches 7px into the bar, where the label would begin; a little more room keeps them apart. */
 .phase[data-differs] .phaseLabel { padding-inline: .6rem; }
 .phaseLabel { padding: 0 .45rem; overflow: hidden; text-overflow: ellipsis; }
 button.phase { padding: 0; color: var(--ink); font: inherit; font-size: .74rem; text-align: left; cursor: default; }
 /* The focus ring of the whole app, not a red one: red on the theory bars holds 1:1, the dark ring 3.4:1. It runs along
    the edge, outside the dashed differs mark, so a focused phase that differs shows both. */
-button.phase:focus-visible { z-index: 5; outline: 3px solid #1a1a1a; outline-offset: -3px; }
+button.phase:focus-visible { z-index: 5; outline: 3px solid var(--focus); outline-offset: -3px; }
 
 .junctions { position: absolute; top: 0; bottom: 0; pointer-events: none; }
 .junctionGesture { display: contents; }
@@ -45,19 +47,15 @@ button.phase:focus-visible { z-index: 5; outline: 3px solid #1a1a1a; outline-off
 .junctionThumb { width: 14px; height: calc(100% + 10px); pointer-events: auto; cursor: ew-resize; touch-action: none; }
 .junctionThumb::before { content: ""; position: absolute; inset: 0 4px; background: var(--ink); border-radius: 3px; box-shadow: 0 0 0 2px #fff; }
 .junctionThumb:hover::before, .junctionThumb[data-dragging]::before { background: var(--red); inset: 0 3px; }
-.junctionThumb:has(:focus-visible) { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+.junctionThumb:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .eventsRoot { position: relative; }
 .eventTrack { position: relative; margin-top: .3rem; }
 .event { position: absolute; display: flex; align-items: center; box-sizing: border-box; min-width: 14px; height: 24px; padding: 0 .35rem; overflow: hidden; border: 1px solid var(--gray-strong); border-radius: 3px; background: #fff; color: var(--ink); font: inherit; font-size: .72rem; text-align: left; white-space: nowrap; cursor: grab; touch-action: none; }
-.event[data-category="exam"] { border-color: var(--red); background: #fdecee; }
-.event[data-category="submission"] { border-color: #4a6a85; background: #e8f0f6; }
-.event[data-category="registration"] { border-color: #4f7a4a; background: #edf5eb; }
-.event[data-category="presentation"] { border-color: #7a5a9a; background: #f3eef8; }
 .event[data-provisional] { border-style: dashed; }
 .event[data-readonly] { cursor: default; opacity: .85; touch-action: auto; }
 .event[data-dragging], .event[data-resizing] { z-index: 5; box-shadow: 0 2px 8px rgb(0 0 0 / .25); cursor: grabbing; }
-.event:focus-visible { z-index: 5; outline: 3px solid #1a1a1a; outline-offset: 2px; }
+.event:focus-visible { z-index: 5; outline: 3px solid var(--focus); outline-offset: 2px; }
 .eventTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .eventEdge { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: ew-resize; }
 .event[data-selected] { z-index: 4; overflow: visible; border-width: 2px; }
@@ -65,14 +63,14 @@ button.phase:focus-visible { z-index: 5; outline: 3px solid #1a1a1a; outline-off
 .event[data-selected] .eventEdge { top: calc(100% - 2px); right: auto; bottom: auto; left: calc(var(--span-end) - 8px); width: 12px; height: 11px; border-radius: 0 0 3px 3px; background: var(--ink); box-shadow: 0 0 0 2px #fff; }
 .endField { display: flex; align-items: center; gap: .5rem; }
 .endField input { min-height: 2.1rem; padding: .2rem .4rem; border: 1px solid var(--field-border); font: inherit; }
-.endField input:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+.endField input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin: 0; color: var(--gray-strong); font-size: .8rem; }
 .legend span { display: inline-block; width: 1.1rem; height: .8rem; border: 1px solid; margin-left: .5rem; }
 .legend span:first-child { margin-left: 0; }
 .legend [data-phase="theory"] { background: var(--theory); border-color: var(--theory); }
 .legend [data-phase="practice"] { background: var(--practice); border-color: var(--practice-edge); }
-.legend [data-differs] { border: 2px dashed #1a1a1a; }
+.legend [data-differs] { border: 2px dashed var(--ink-strong); }
 .legend [data-provisional] { border-style: dashed; border-color: var(--gray-strong); }
 
 .panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 1rem; align-items: start; }

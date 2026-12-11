@@ -120,7 +120,7 @@ function StaticEvents({ axis, events, track, visualDays, onHover, entries }: { a
   return <Lane.Root className={styles.eventTrack} style={{ height: rows * eventRowHeight }} aria-label={entries.label} onEntryPress={(id) => entries.onSelect({ kind: "event", id })}>
     {spans.map((span) => {
       const event = events.find((candidate) => candidate.id === span.id)!;
-      return <Lane.Entry key={span.id} value={span.id} className={styles.event} data-readonly="" data-category={event.category.toLowerCase()} data-provisional={event.provisional ? "" : undefined}
+      return <Lane.Entry key={span.id} value={span.id} className={styles.event} data-readonly="" data-provisional={event.provisional ? "" : undefined}
         aria-label={span.label}
         style={{ left: `${axisPercent(axis, span.start)}%`, width: `${axisPercent(axis, span.end - span.start)}%`, top: (lanes.get(span.id)?.lane ?? 0) * eventRowHeight }}
         onFocus={() => entries.onSelect({ kind: "event", id: span.id })}
@@ -466,7 +466,7 @@ export function PlanningBoard({ course, parallels, phases, events, today }: {
                     const event = plan.events.find((candidate) => candidate.id === span.id)!;
                     const isSelected = selected?.kind === "event" && selected.id === span.id;
                     return <Spans.Span key={span.id} value={span.id} className={styles.event} data-selected={isSelected ? "" : undefined}
-                      data-category={event.category.toLowerCase()} data-provisional={event.provisional ? "" : undefined}
+                      data-provisional={event.provisional ? "" : undefined}
                       aria-label={span.label} aria-describedby={hintId}
                       style={{ left: `${axisPercent(axis, span.start)}%`, width: `${axisPercent(axis, span.end - span.start)}%`, top: (lanes.get(span.id)?.lane ?? 0) * eventRowHeight, "--span-end": `${(span.end - span.start) * pixelsPerDay}px` } as CSSProperties}
                       onFocus={() => select({ kind: "event", id: span.id })}

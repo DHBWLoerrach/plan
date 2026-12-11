@@ -4,22 +4,43 @@
 /* DHBW corporate design: DHBW red #E2001A and grey #5C6971 (see dhbw.de and dhbw-loerrach.de).
    The font stack is the official web fallback used by the DHBW sites for Generis Sans. */
 :root {
+  /* Every colour of the app is named here and nowhere else (test/styles/color-tokens.test.ts holds the line). What a
+     colour means is fixed with it: the full red says „you can act here“ or „chosen“ (the current page, the course a
+     view belongs to) and marks the brand (header line, eyebrow, heading rule), never „an entry“. „Jetzt“ and „heute“
+     are dark, so that they are not taken for the theory phase or a control (docs/BARRIEREFREIHEIT.md). */
   --red: #e2001a; --red-dark: #c90017; --ink: #333333; --gray: #5c6971;
   --line: #e5e5e5; --surface: #f5f5f5; --field-border: #6f7c85;
   --error: #a94442; --success: #3c763d;
+  --error-bg: #fff7f7; --error-border: #d7a7a5;
   /* Secondary text that has to hold its own next to body text: darker than --gray without levelling the two. */
   --gray-strong: #4a555d;
+  /* Darker than --ink. The focus ring and every mark that has to stand on the theory colour take it: it holds 3.4:1
+     there, --ink only 2.5:1. */
+  --ink-strong: #1a1a1a; --focus: var(--ink-strong);
+  /* Greys between the lines and the text: --gray-mid still holds 3:1 against white and so can edge a control,
+     --gray-light cannot and only fills what is out of use. Placeholders stay lighter than entered text yet hold 4.5:1. */
+  --gray-mid: #86929a; --gray-light: #b3bcc1; --placeholder: #6a737a;
+  --line-strong: #d4d8da; --line-subtle: #eeeeee;
+  --surface-subtle: #fafafa; --surface-hover: #eceeef; --surface-pressed: #e2e5e6;
   --warning: #8a6d3b; --warning-bg: #fcf8e3; --warning-border: #c29227;
   /* Phase colours. Theory (the university) is the hue of the DHBW red at a third of its saturation: calm beside the red
      controls, which keep the full red for „you can act here“, yet as dark as that red. Practice (the company) stays a
      light grey. The two therefore differ in lightness, not only in hue: 4.45:1 in grey scale and print, 4.06:1 without
      green vision. White on theory holds 5.14:1. A phase drawn as an area — a bar, a matrix cell, a patch — takes the
      full theory colour; an entry that describes a phase in running text and controls takes the tint, edged in the
-     full colour. A period without a phase is hatched instead of filled. */
+     full colour. A period without a phase is hatched instead of filled.
+     The theory colours mean the phase and nothing else. */
   /* The practice edge steps back: in full grey it would weigh as much as the theory area, yet practice occurs more
      often and would take over the table. The value still holds 3:1 against white. */
   --theory: #a8545c; --theory-text: #fff; --theory-tint: color-mix(in srgb, var(--theory) 10%, #fff);
-  --practice: #eceff1; --practice-edge: #8b979d;
+  --practice: #eceff1; --practice-edge: var(--gray-mid);
+  /* An entry of the DHBW calendar feed (day grid, lecture calendar). The feed holds lectures, but also holidays and
+     notes such as „Praxis im 2. Semester“, and does not say which is which, so its entries stay neutral rather than
+     borrow the theory colour. The edge holds 7:1 on the ground; a fine border keeps the ground apart from a grey day
+     around it. Under the pointer ground and border darken, an opened entry is framed as well, since the darker ground
+     alone differs by only 1.07:1. */
+  --entry: var(--surface); --entry-edge: var(--gray-strong); --entry-border: var(--line-strong);
+  --entry-hover: var(--surface-hover); --entry-hover-border: var(--gray-mid);
   --no-phase-fill: repeating-linear-gradient(45deg, #fff 0 6px, #e8e8e8 6px 12px);
   /* The light ground of a red control under the pointer or the keyboard, like a highlighted suggestion. */
   --red-tint: #f9eeef;
@@ -30,7 +51,7 @@ html { background: #fff; }
 body { margin: 0; color: var(--ink); background: #fff; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 1rem; line-height: 1.5; }
 h1, h2, h3 { text-wrap: balance; }
 a { color: inherit; }
-a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex="0"]:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex="0"]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* Form controls: Tailwind Preflight sets border: 0, background: transparent and color: inherit, so every control
    needs an explicit surface, border and text colour. */
@@ -45,7 +66,7 @@ select { appearance: none; padding-right: 2.1rem; background-image: url("data:im
 /* A forced-colors mode replaces colours but not images: there the native control is the legible one. */
 @media (forced-colors: active) { select { appearance: auto; padding-right: .65rem; background-image: none; } }
 input[type="checkbox"], input[type="radio"] { width: 1.05rem; height: 1.05rem; flex: none; accent-color: var(--red); }
-::placeholder { color: #6a737a; opacity: 1; }
+::placeholder { color: var(--placeholder); opacity: 1; }
 input:focus, select:focus, textarea:focus { border-color: var(--gray); }
 
 [role="alert"] { margin: 0; color: var(--error); }
@@ -72,7 +93,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 .wordmark__location { color: var(--gray); font-size: 1.3rem; font-weight: 300; }
 /* The rule is punctuation between two units, so it stays a hairline at cap height: in red and at full
    height it weighed more than the words it separates and put a third red element into the header. */
-.wordmark__rule { width: 1px; height: .95rem; flex: none; background: #aeb5b9; }
+.wordmark__rule { width: 1px; height: .95rem; flex: none; background: var(--gray-light); }
 .wordmark__product { color: var(--gray); font-size: .8rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
 .site-header__actions { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem 1.3rem; }
 .site-header nav, .site-footer nav { display: flex; flex-wrap: wrap; gap: .25rem 1.3rem; }
@@ -80,9 +101,10 @@ p[role="status"] { margin: 0; color: var(--success); }
    to the wordmark it offers a way in, it is not the point of the page. Its outline is lighter than the
    borders of the form controls and still holds 3.19:1 against white, the floor for the boundary of a
    control. */
-.site-header nav .button { min-height: 2.25rem; padding: .4rem .85rem; border-color: #86929a; font-size: .9rem; font-weight: 500; }
+.site-header nav .button { min-height: 2.25rem; padding: .4rem .85rem; border-color: var(--gray-mid); font-size: .9rem; font-weight: 500; }
 .site-header nav .button:hover { border-color: var(--red); color: var(--red); }
-.site-header nav .button:active { background: #e2e5e6; }
+/* The red of the hover would hold only 3.9:1 on the pressed ground. */
+.site-header nav .button:active { background: var(--surface-pressed); color: var(--red-dark); }
 /* Signed in, the internal tabs sit directly in the header beside the wordmark and push the account menu
    to the right edge. Only the active tab draws a bottom border — transparent borders on inactive tabs
    would all be painted in the same system color in forced-colors mode — and its reduced bottom padding
@@ -157,7 +179,7 @@ p[role="status"] { margin: 0; color: var(--success); }
    course list just as it stands above the public search — both narrow down the same kind of list, so they look alike
    and differ only where the page demands it. The bar carries no weight of its own: what it narrows down is the reason
    for the visit, not the bar itself. */
-.filter-bar { padding: .85rem 1rem; border: 1px solid var(--line); background: #fafafa; }
+.filter-bar { padding: .85rem 1rem; border: 1px solid var(--line); background: var(--surface-subtle); }
 .filter-bar__fields { display: grid; gap: .75rem; }
 .filter-bar__fields label { display: grid; min-width: 0; gap: .3rem; font-size: .82rem; }
 /* The field a code is searched in. The magnifier sits inside the field rather than beside it so the field keeps the
@@ -175,7 +197,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 .filter-bar__active { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .55rem; margin-top: .65rem; padding-top: .65rem; border-top: 1px solid var(--line); color: var(--gray-strong); font-size: .78rem; }
 .filter-bar__active > span { font-weight: 700; }
 .filter-bar__active ul { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; }
-.filter-bar__active button { display: inline-flex; align-items: center; gap: .4rem; min-height: 1.9rem; padding: .2rem .45rem .2rem .6rem; border: 1px solid #cbd0d3; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+.filter-bar__active button { display: inline-flex; align-items: center; gap: .4rem; min-height: 1.9rem; padding: .2rem .45rem .2rem .6rem; border: 1px solid var(--gray-mid); background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
 .filter-bar__active button:hover { border-color: var(--gray); color: var(--red); }
 .filter-bar__active button span { color: var(--gray); font-size: 1.05rem; line-height: 1; }
 /* While filtering, the result steps back instead of being silently replaced by another one. The sibling selector is
@@ -203,9 +225,9 @@ p[role="status"] { margin: 0; color: var(--success); }
 
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .6rem 1.15rem; border: 0; background: var(--red); color: #fff; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; transition: background-color .15s ease; }
 .button:hover { background: var(--red-dark); }
-.button:disabled { background: #b3bcc1; cursor: default; }
+.button:disabled { background: var(--gray-light); cursor: default; }
 .button--ghost { background: #fff; color: var(--ink); border: 1px solid var(--field-border); }
-.button--ghost:hover { background: #eceeef; }
+.button--ghost:hover { background: var(--surface-hover); }
 /* A destructive action is not distinguished by a second shade of red: DHBW red is already the primary colour, and
    two filled reds would be easy to confuse at a glance. Shape carries the distinction instead: the action that moves
    forward is filled, while the destructive one is outlined. It remains unambiguous without looking more inviting
@@ -270,8 +292,8 @@ p[role="status"] { margin: 0; color: var(--success); }
    Its dividers may be firmer than a line inside the diagram, because they compete with nothing down there. It stays
    flatter than the semester band below and keeps a hairline of distance from it, so the two read as two levels. */
 .timeline-years { height: 1.3rem; margin-bottom: 2px; }
-.timeline-years span { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; border-left: 1px solid #d9dde0; color: var(--gray-strong); font-size: .85rem; }
-.timeline-years span:last-child { border-right: 1px solid #d9dde0; }
+.timeline-years span { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; border-left: 1px solid var(--line-strong); color: var(--gray-strong); font-size: .85rem; }
+.timeline-years span:last-child { border-right: 1px solid var(--line-strong); }
 .timeline-codes { margin: .9rem 0 .3rem; font-size: .95rem; font-weight: 700; }
 .timeline-track { height: 1.4rem; }
 /* The bar of a phase sits in the track of its lane; the fill of the track stays visible wherever a course has not
@@ -525,7 +547,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 .today-controls { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem 2.5rem; margin-bottom: 1.6rem; }
 .today-controls > form, .today-controls > nav { margin: 0; }
 /* The board of today: what runs now and what begins next, side by side where both fit, else one below the other. */
-.now-board { margin: 0 0 1.4rem; padding: .85rem 1rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--red); background: #fff; }
+.now-board { margin: 0 0 1.4rem; padding: .85rem 1rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--ink); background: #fff; }
 .now-board__name { margin: 0 0 .6rem; font-size: 1.05rem; font-weight: 700; }
 .now-board__columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .9rem 1.5rem; }
 .now-board__heading { margin: 0 0 .4rem; color: var(--gray); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -558,19 +580,21 @@ p[role="status"] { margin: 0; color: var(--success); }
   background: repeating-linear-gradient(to right, transparent 0, transparent calc(100% / var(--day-grid-hours) - 1px), var(--line) calc(100% / var(--day-grid-hours) - 1px), var(--line) calc(100% / var(--day-grid-hours))); }
 .day-grid__entry { position: absolute; top: calc(.2rem + var(--day-grid-lane) * var(--day-grid-lane-height)); left: calc(var(--day-grid-start) * 100%);
   width: calc((var(--day-grid-end) - var(--day-grid-start)) * 100% - 2px); height: calc(var(--day-grid-lane-height) - 3px); }
-.day-grid__trigger { display: block; box-sizing: border-box; width: 100%; height: 100%; overflow: hidden; padding: .15rem .35rem; border: 0; border-left: 3px solid var(--red);
-  background: #f3dfdf; color: var(--ink); font: inherit; font-size: .75rem; line-height: 1.2; text-align: left; cursor: pointer; }
-.day-grid__trigger:hover, .day-grid__trigger[data-open] { background: #ecc9c9; }
+.day-grid__trigger { display: block; box-sizing: border-box; width: 100%; height: 100%; overflow: hidden; padding: .15rem .35rem; border: 1px solid var(--entry-border); border-left: 3px solid var(--entry-edge);
+  background: var(--entry); color: var(--ink); font: inherit; font-size: .75rem; line-height: 1.2; text-align: left; cursor: pointer; }
+.day-grid__trigger:hover, .day-grid__trigger[data-open] { border-color: var(--entry-hover-border); border-left-color: var(--entry-edge); background: var(--entry-hover); }
+/* A shadow, not an outline: the outline belongs to the keyboard focus, which an opened entry can hold as well. */
+.day-grid__trigger[data-open] { box-shadow: inset 0 0 0 2px var(--ink-strong); }
 .day-grid__trigger time, .day-grid__title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day-grid__trigger time { font-variant-numeric: tabular-nums; font-weight: 700; }
 .day-grid__entry[data-starts-earlier] .day-grid__trigger { border-left-style: dashed; }
-.day-grid__entry[data-ends-later] .day-grid__trigger { border-right: 3px dashed var(--red); }
+.day-grid__entry[data-ends-later] .day-grid__trigger { border-right: 3px dashed var(--entry-edge); }
 .day-grid-details { box-sizing: border-box; width: max-content; max-width: min(24rem, calc(100vw - 2rem)); max-height: min(26rem, var(--available-height, 26rem)); overflow: auto;
   margin: 0; padding: .8rem 1rem; border: 1px solid var(--field-border); background: #fff; color: var(--ink); box-shadow: 0 6px 16px rgb(0 0 0 / .12); font-size: .9rem; }
-.day-grid-details:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+.day-grid-details:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .day-grid-details__title { margin: 0 0 .25rem; font-size: 1rem; font-weight: 700; overflow-wrap: break-word; }
 .day-grid-details__when { margin: 0; font-variant-numeric: tabular-nums; font-weight: 700; }
-.day-grid-details__course { color: var(--red); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.day-grid-details__course { color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .day-grid-details__location, .day-grid-details__description { margin: .4rem 0 0; color: var(--gray); overflow-wrap: break-word; }
 .day-grid-details__description { white-space: pre-line; }
 /* Label, field and button wrap where they do not fit beside each other, as on a narrow screen with enlarged text. */
@@ -597,9 +621,9 @@ p[role="status"] { margin: 0; color: var(--success); }
 .day-picker__day[data-outside] { color: var(--gray); }
 .day-picker__day[data-today] { font-weight: 800; box-shadow: inset 0 0 0 1px var(--field-border); }
 .day-picker__day[data-selected] { background: var(--ink); color: #fff; }
-.day-picker__day:focus-visible { z-index: 1; outline: 3px solid #1a1a1a; outline-offset: 1px; }
+.day-picker__day:focus-visible { z-index: 1; outline: 3px solid var(--focus); outline-offset: 1px; }
 /* A dot below the number marks a day with calendar entries; the day's description says so too. */
-.day-picker__day[data-marked]::after, .day-picker__mark { content: ""; width: .35rem; height: .35rem; border-radius: 50%; background: var(--red); }
+.day-picker__day[data-marked]::after, .day-picker__mark { content: ""; width: .35rem; height: .35rem; border-radius: 50%; background: var(--entry-edge); }
 .day-picker__day[data-marked]::after { position: absolute; bottom: .3rem; left: 50%; translate: -50% 0; }
 .day-picker__day[data-selected][data-marked]::after { background: #fff; }
 .day-picker__legend, .day-picker__status { max-width: 17.5rem; margin: .6rem 0 0; color: var(--gray); font-size: .8rem; }
@@ -612,11 +636,11 @@ p[role="status"] { margin: 0; color: var(--success); }
   .day-picker__day[data-selected][data-marked]::after { background: HighlightText; }
 }
 /* Below the sticky course column, above the entries: the line passes behind the course names when the grid scrolls. */
-.day-grid__now { position: absolute; top: 0; bottom: 0; left: calc(var(--day-grid-label) + (100% - var(--day-grid-label)) * var(--day-grid-now)); z-index: 1; border-left: 2px solid #1a1a1a; translate: -1px 0; pointer-events: none; }
-.day-grid__now span { position: absolute; top: .25rem; left: 0; padding: 0 .3rem; background: #1a1a1a; color: #fff; font-size: .7rem; font-weight: 700; line-height: 1.2rem; }
+.day-grid__now { position: absolute; top: 0; bottom: 0; left: calc(var(--day-grid-label) + (100% - var(--day-grid-label)) * var(--day-grid-now)); z-index: 1; border-left: 2px solid var(--ink-strong); translate: -1px 0; pointer-events: none; }
+.day-grid__now span { position: absolute; top: .25rem; left: 0; padding: 0 .3rem; background: var(--ink-strong); color: #fff; font-size: .7rem; font-weight: 700; line-height: 1.2rem; }
 @media (forced-colors: active) {
   .day-grid__trigger { border: 1px solid CanvasText; border-left-width: .2rem; }
-  .day-grid__trigger[data-open] { outline: 2px solid Highlight; }
+  .day-grid__trigger[data-open] { border-width: 2px; border-left-width: .2rem; border-color: Highlight; }
   .day-grid__now span { border: 1px solid CanvasText; }
 }
 .today-courses { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
@@ -643,7 +667,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 }
 .today-description[open] > summary::after { transform: translateY(.1rem) rotate(-135deg); }
 .today-description > summary:hover { color: var(--ink); }
-.today-description > summary:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+.today-description > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 @media (forced-colors: active) { .today-description > summary::after { border-color: currentColor; } }
 .today-description__first { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .today-description[open] .today-description__first { white-space: normal; overflow-wrap: break-word; }
@@ -669,20 +693,20 @@ p[role="status"] { margin: 0; color: var(--success); }
 .course-filter label:hover { background: var(--surface); }
 /* The keyboard focus rings the whole option instead of the small box inside it: the ring is then as large as the
    target it names, and it stays black, so no focus is ever read as the red of a theory phase. */
-.course-filter label:has(:focus-visible) { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+.course-filter label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .course-filter label:has(:focus-visible) input { outline: none; }
 /* The box inside the option steps back behind the frame around it and lets the tick carry the state: two frames of
    the same weight would read as two controls. It stays at 3:1 against its face all the same (WCAG 1.4.11), while the
    frame of the option holds 4.29:1. The tick is dark and neutral — red marks the theory phase on this page and must
    not mark a selection as well. */
-.course-filter input { appearance: none; width: 1.1rem; height: 1.1rem; border: 1px solid #8b979d; background: #fff; }
+.course-filter input { appearance: none; width: 1.1rem; height: 1.1rem; border: 1px solid var(--gray-mid); background: #fff; }
 .course-filter input:checked { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23333333' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.4l3.1 3.1 5.9-6'/%3E%3C/svg%3E") center / 1rem no-repeat; }
 /* A forced-colours mode replaces colours but not images, so there the native control is the one that stays legible. */
 @media (forced-colors: active) { .course-filter input { appearance: auto; } }
 /* The last visible course cannot be switched off. Its course stays shown, so the option keeps its face and its
    readable label; only the box gives up its white ground and its dark tick, and the cursor states the refusal. */
 .course-filter label[data-locked], .course-filter label[data-locked]:hover { background: #fff; cursor: not-allowed; }
-.course-filter label[data-locked] input { border-color: #d4d8da; background-color: var(--surface); cursor: not-allowed; }
+.course-filter label[data-locked] input { border-color: var(--line-strong); background-color: var(--surface); cursor: not-allowed; }
 .course-filter label[data-locked] input:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%235c6971' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.4l3.1 3.1 5.9-6'/%3E%3C/svg%3E"); }
 /* The hint stands below the options, in their column, and stays there whether or not it currently bites, so switching
    a course never moves the table underneath it. */
@@ -740,7 +764,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 .path-card:has(a:hover) { border-color: var(--gray); }
 .path-card:has(a:hover) h2 a { text-decoration: underline; text-underline-offset: .2em; }
 .path-card:has(a:hover) .path-card__arrow { translate: .2rem 0; }
-.path-card:has(a:focus-visible) { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+.path-card:has(a:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .path-card:has(a:focus-visible) h2 a { outline: none; }
 /* Three facts per card, in the same order on both: what the way produces, what it requires and what it suits. Read
    across the two cards they answer the same three questions, and that is what makes the choice comparable before any
@@ -787,7 +811,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 .start-phase__options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .start-phase__options label { display: flex; align-items: flex-start; gap: .6rem; padding: .75rem .85rem; border: 1px solid var(--field-border); background: #fff; cursor: pointer; }
 .start-phase__options label:hover { background: var(--surface); }
-.start-phase__options label:has(:focus-visible) { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+.start-phase__options label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .start-phase__options label:has(:checked) { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
 .start-phase__options label span { display: grid; gap: .15rem; }
 .start-phase__note { color: var(--gray); font-size: .87rem; }
@@ -945,12 +969,12 @@ p[role="status"] { margin: 0; color: var(--success); }
 .plan-line:hover .entry-action, .entry-action[aria-expanded="true"] { text-decoration-style: solid; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
 .plan-line:has(.entry-action):hover { box-shadow: inset 0 0 0 1px var(--field-border); }
 .entry-action:focus-visible { outline: none; }
-.entry-action:focus-visible::after { outline: 3px solid #1a1a1a; outline-offset: -3px; }
+.entry-action:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -3px; }
 .plan-junction .entry-action { font-weight: 600; }
 @media print { .entry-action { text-decoration: none; } .plan-create, .course-next, .course-settings { display: none; } }
 /* The part of a form that is rarely needed, behind one line inside it. */
 .form-more > summary { width: max-content; padding: .3rem 0; color: var(--gray-strong); font-size: .9rem; font-weight: 700; cursor: pointer; }
-.form-more > summary:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+.form-more > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .form-more > .account-form { margin-top: .4rem; }
 
 /* The form of the entry being edited, directly below its line and marked the way every editing surface of this
@@ -971,7 +995,7 @@ p[role="status"] { margin: 0; color: var(--success); }
 .disclosure > summary::-webkit-details-marker { display: none; }
 .disclosure > summary:hover { background: var(--surface); }
 /* Inset, because the outline of a summary flush against its own border would otherwise sit half outside the entry. */
-.disclosure > summary:focus-visible { outline: 3px solid #1a1a1a; outline-offset: -3px; }
+.disclosure > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .disclosure__summary { flex: 1 1 auto; min-width: 0; }
 /* Drawn rather than written: a character would be read out by assistive technology, which is already told the
    expanded state by the element itself. */

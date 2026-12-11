@@ -70,7 +70,7 @@ p.copied { margin: 0; color: var(--gray-strong); }
 .trackGround { position: absolute; inset: var(--bar-top) 0 auto; height: var(--bar-height); background: var(--surface); }
 /* Dates whose targets would overlap take the next lane down; a line between the lanes shows that the step is one of
    lanes and not of time. Each lane is a box of its own with a border, which forced colours keep, unlike a gradient. */
-.lane { position: absolute; left: 0; right: 0; top: calc(var(--lane-top) + var(--level) * var(--lane-pitch)); height: var(--lane-pitch); border: 1px solid var(--line); background: #fafafa; }
+.lane { position: absolute; left: 0; right: 0; top: calc(var(--lane-top) + var(--level) * var(--lane-pitch)); height: var(--lane-pitch); border: 1px solid var(--line); background: var(--surface-subtle); }
 .lane + .lane { border-top: 0; }
 .segment { position: absolute; z-index: 1; top: var(--bar-top); display: flex; align-items: center; justify-content: center; height: var(--bar-height); padding: 0 .4rem; overflow: hidden; color: var(--ink); font-size: .85rem; font-weight: 600; white-space: nowrap; }
 .semesterStart { position: absolute; z-index: 2; top: calc(var(--label-top) + .2rem); width: 0; height: calc(var(--bar-top) + var(--bar-height) - var(--label-top) - .2rem); margin-left: -1px; border-left: 2px solid var(--gray-strong); box-shadow: 0 0 0 1px #fff; }
@@ -117,7 +117,7 @@ p.selection { margin: 0; color: var(--ink); padding: .6rem 1.25rem .75rem; borde
 .table { width: 100%; min-width: 40rem; border-collapse: collapse; background: #fff; text-align: left; }
 .table th, .table td { padding: .7rem 1rem; border-top: 1px solid var(--line); vertical-align: top; }
 .table thead th { border-top: 0; border-bottom: 1.5px solid var(--gray); background: var(--surface); font-size: .92rem; }
-.yearRow th { padding-top: .9rem; background: #fafafa; border-top-color: #d5d9dc; font-size: 1rem; }
+.yearRow th { padding-top: .9rem; background: var(--surface-subtle); border-top-color: var(--line-strong); font-size: 1rem; }
 .table tbody th[scope="row"] { font-weight: 700; white-space: nowrap; }
 .place { display: inline-flex; align-items: center; gap: .5rem; }
 .place .swatch { width: .8rem; height: .8rem; }
