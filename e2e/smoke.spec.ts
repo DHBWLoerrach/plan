@@ -1,4 +1,7 @@
+import path from "node:path";
+
 import { expect, request as playwrightRequest, test, type Locator, type Page } from "@playwright/test";
+import Database from "better-sqlite3";
 
 const password = "Ein-sicheres-Testpasswort1!";
 /** The window Better Auth counts sign-ins of one address in, plus the second it takes to expire. */
@@ -165,50 +168,176 @@ async function checkTimelineEdgeMarks(page: Page, expectedPointerColor?: string)
 test("edits, publishes and publicly reads a course", async ({ page }) => {
   await signIn(page, "admin@test.invalid");
   const area = page.getByRole("combobox", { name: "Bereich", exact: true });
-  const showArea = page.getByRole("button", { name: "Anzeigen" });
+  const areaList = page.getByRole("listbox", { name: "Bereich", exact: true });
   const ownCourse = page.getByRole("link", { name: "TIF26E2E", exact: true });
   const foreignCourse = page.getByRole("link", { name: "FRM26E2E" });
   const finishedCourse = page.getByRole("link", { name: "FRM20E2E1", exact: true });
-  const foreignArea = area.getByRole("option", { name: /^Fremder Bereich \(\d+ Kurse\)$/u });
+  const chooseArea = async (name: string | RegExp) => {
+    await area.click();
+    await areaList.getByRole("option", { name }).click();
+  };
 
   await test.step("start with all areas on Today and remember a selected area", async () => {
-    await expect(area.locator("option:checked")).toHaveText("Alle Bereiche");
-    await expect(foreignArea).toHaveCount(1);
+    await expect(area).toHaveText("Alle Bereiche");
+    await expect(page.getByRole("button", { name: "Anzeigen" })).toHaveCount(0);
     await expect(ownCourse).toBeVisible();
     await expect(foreignCourse).toBeVisible();
     await expect(finishedCourse).toHaveCount(0);
 
-    await area.selectOption("area-foreign");
-    await showArea.click();
+    // Switching back to "Alle Bereiche" before the first server response arrives must not lose the second choice.
+    let releaseFirstSwitch!: () => void;
+    const firstSwitchHeld = new Promise<void>((resolve) => {
+      releaseFirstSwitch = resolve;
+    });
+    let heldFirstPost = false;
+    const holdFirstPost = async (route: import("@playwright/test").Route) => {
+      if (route.request().method() === "POST" && !heldFirstPost) {
+        heldFirstPost = true;
+        await firstSwitchHeld;
+      }
+      await route.continue();
+    };
+    await page.route("**/intern/heute", holdFirstPost);
+    try {
+      const areaContent = page.locator(".course-area-content");
+      await chooseArea(/^Fremder Bereich \(\d+ Kurse\)$/u);
+      await expect(areaContent).toHaveAttribute("inert", "");
+      await chooseArea("Alle Bereiche");
+      await expect(area).toHaveText("Alle Bereiche");
+      releaseFirstSwitch();
+      await expect(areaContent).not.toHaveAttribute("inert", "");
+      await expect(area).toHaveText("Alle Bereiche");
+      await expect(ownCourse).toBeVisible();
+      await expect(foreignCourse).toBeVisible();
+    } finally {
+      releaseFirstSwitch();
+      await page.unroute("**/intern/heute", holdFirstPost);
+    }
+    await page.reload();
+    await expect(area).toHaveText("Alle Bereiche");
+    await expect(ownCourse).toBeVisible();
+    await expect(foreignCourse).toBeVisible();
+
+    // If the first switch fails while a second area is queued, the queued selection must still be sent.
+    let failFirstSwitch!: () => void;
+    const firstFailureHeld = new Promise<void>((resolve) => {
+      failFirstSwitch = resolve;
+    });
+    let abortedFirstPost = false;
+    const abortFirstPost = async (route: import("@playwright/test").Route) => {
+      if (route.request().method() === "POST" && !abortedFirstPost) {
+        abortedFirstPost = true;
+        await firstFailureHeld;
+        await route.abort("failed");
+        return;
+      }
+      await route.continue();
+    };
+    await page.route("**/intern/heute", abortFirstPost);
+    try {
+      const areaContent = page.locator(".course-area-content");
+      await chooseArea(/^Fremder Bereich \(\d+ Kurse\)$/u);
+      await expect(areaContent).toHaveAttribute("inert", "");
+      await chooseArea(/^Eigener Bereich \(\d+ Kurs/u);
+      await expect(area).toHaveText(/^Eigener Bereich \(\d+ Kurs/u);
+      failFirstSwitch();
+      await expect(areaContent).not.toHaveAttribute("inert", "");
+      await expect(area).toHaveText(/^Eigener Bereich \(\d+ Kurs/u);
+      await expect(ownCourse).toBeVisible();
+      await expect(foreignCourse).toHaveCount(0);
+    } finally {
+      failFirstSwitch();
+      await page.unroute("**/intern/heute", abortFirstPost);
+    }
+
+    // A failed final area switch reverts to the saved area and announces an error instead of failing silently.
+    let failOnce = true;
+    const abortSinglePost = async (route: import("@playwright/test").Route) => {
+      if (route.request().method() === "POST" && failOnce) {
+        failOnce = false;
+        await route.abort("failed");
+        return;
+      }
+      await route.continue();
+    };
+    const areaError = page.getByRole("alert").filter({
+      hasText: "Der Bereich konnte nicht gewechselt werden. Bitte versuchen Sie es erneut.",
+    });
+    await page.route("**/intern/heute", abortSinglePost);
+    try {
+      await chooseArea(/^Fremder Bereich \(\d+ Kurse\)$/u);
+      await expect(areaError).toBeVisible();
+      await expect(area).toHaveText(/^Eigener Bereich \(\d+ Kurs/u);
+    } finally {
+      await page.unroute("**/intern/heute", abortSinglePost);
+    }
+
+    await chooseArea(/^Fremder Bereich \(\d+ Kurse\)$/u);
+    await expect(areaError).toHaveCount(0);
     await expect(ownCourse).toHaveCount(0);
     await expect(foreignCourse).toBeVisible();
+    await expect(area).toBeFocused();
     await page.reload();
-    await expect(area).toHaveValue("area-foreign");
+    await expect(area).toHaveText(/^Fremder Bereich \(\d+ Kurse\)$/u);
     await expect(ownCourse).toHaveCount(0);
   });
 
   await test.step("select and remember the area of a large course overview", async () => {
-    await page.goto("/intern");
+    // Reproduce slow JS loading on the overview: select an area and focus the submit button before scripts arrive.
+    let releaseScripts!: () => void;
+    const scriptsReady = new Promise<void>((resolve) => {
+      releaseScripts = resolve;
+    });
+    const delayScripts = async (route: import("@playwright/test").Route) => {
+      await scriptsReady;
+      await route.continue();
+    };
+    await page.route("**/*.js", delayScripts);
+    try {
+      await page.goto("/intern", { waitUntil: "domcontentloaded" });
+      const nativeArea = page.locator('select[name="areaId"]');
+      const nativeSubmit = page.getByRole("button", { name: "Anzeigen" });
+      await expect(nativeArea, "The seeded course count should enable the area picker").toHaveValue("");
+      await expect(nativeArea).toHaveAccessibleDescription("Die Kurskacheln erscheinen nach der Bereichsauswahl.");
+      await expect(ownCourse).toHaveCount(0);
+      await expect(foreignCourse).toHaveCount(0);
 
-    await expect(area, "The seeded course count should enable the area picker").toHaveValue("");
-    await expect(area).toHaveAccessibleDescription("Die Kurskacheln erscheinen nach der Bereichsauswahl.");
-    await expect(foreignArea).toHaveCount(1);
-    await expect(ownCourse).toHaveCount(0);
-    await expect(foreignCourse).toHaveCount(0);
+      await nativeArea.selectOption("area-foreign");
+      await nativeSubmit.focus();
+      await expect(nativeSubmit).toBeFocused();
 
-    await area.selectOption("area-foreign");
-    await showArea.press("Enter");
-    await expect(foreignCourse).toBeVisible();
-    await expect(finishedCourse).toBeVisible();
-    await expect(ownCourse).toHaveCount(0);
+      releaseScripts();
+      await expect(area).toBeVisible();
+      await expect(area).toHaveText(/^Fremder Bereich \(\d+ Kurse\)$/u);
+      await expect(nativeSubmit).toBeFocused();
+      await expect(foreignCourse).toHaveCount(0);
+
+      await page.keyboard.press("Enter");
+      await expect(nativeSubmit).toHaveCount(0);
+      await expect(area).toBeFocused();
+      await expect(foreignCourse).toBeVisible();
+      await expect(finishedCourse).toBeVisible();
+      await expect(ownCourse).toHaveCount(0);
+    } finally {
+      releaseScripts();
+      await page.unroute("**/*.js", delayScripts);
+    }
+
     await page.reload();
-    await expect(area).toHaveValue("area-foreign");
+    await expect(area).toHaveText(/^Fremder Bereich \(\d+ Kurse\)$/u);
     await expect(foreignCourse).toBeVisible();
 
-    await area.selectOption("area-own");
-    await showArea.click();
+    // Arrow navigation in the open list does not submit before Enter, and focus stays on the trigger afterwards.
+    await area.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(areaList.getByRole("option", { name: /^Eigener Bereich \(\d+ Kurs/u })).toBeVisible();
+    await page.keyboard.press("ArrowUp");
+    await expect(ownCourse).toHaveCount(0);
+    await page.keyboard.press("Enter");
     await expect(ownCourse).toBeVisible();
     await expect(foreignCourse).toHaveCount(0);
+    await expect(area).toBeFocused();
+
     await page.getByRole("link", { name: "Alle Kurse", exact: true }).click();
     await expect(page).toHaveURL(/\/intern\/kurse$/u);
     await expect(page.getByRole("checkbox", { name: "Kurse anderer Bereiche einbeziehen" })).not.toBeChecked();
@@ -217,52 +346,122 @@ test("edits, publishes and publicly reads a course", async ({ page }) => {
   });
 
   await test.step("restore all areas on Today independently of the overview", async () => {
-    await page.goto("/intern/heute");
-    await expect(area).toHaveValue("area-foreign");
+    // An unconfirmed pre-hydration choice on Today must not clear the saved filter when JS finishes loading.
+    let releaseTodayScripts!: () => void;
+    const todayScriptsReady = new Promise<void>((resolve) => {
+      releaseTodayScripts = resolve;
+    });
+    const delayTodayScripts = async (route: import("@playwright/test").Route) => {
+      await todayScriptsReady;
+      await route.continue();
+    };
+    await page.route("**/*.js", delayTodayScripts);
+    try {
+      await page.goto("/intern/heute", { waitUntil: "domcontentloaded" });
+      const nativeArea = page.locator('select[name="areaId"]');
+      const gridLink = page.getByRole("link", { name: "Raster", exact: true });
+      await expect(nativeArea).toHaveValue("area-foreign");
+      await nativeArea.selectOption({ label: "Alle Bereiche" });
+      await gridLink.focus();
+      await expect(gridLink).toBeFocused();
+
+      releaseTodayScripts();
+      await expect(area).toBeVisible();
+      await expect(area).toHaveText("Alle Bereiche");
+      await expect(page.getByRole("button", { name: "Anzeigen" })).toBeVisible();
+      await expect(gridLink).toBeFocused();
+      await expect(ownCourse).toHaveCount(0);
+    } finally {
+      releaseTodayScripts();
+      await page.unroute("**/*.js", delayTodayScripts);
+    }
+
+    await page.reload();
+    await expect(area).toHaveText(/^Fremder Bereich \(\d+ Kurse\)$/u);
     await expect(ownCourse).toHaveCount(0);
 
-    await area.selectOption({ label: "Alle Bereiche" });
-    await showArea.click();
+    await chooseArea("Alle Bereiche");
     await expect(ownCourse).toBeVisible();
     await expect(foreignCourse).toBeVisible();
     await page.reload();
-    await expect(area.locator("option:checked")).toHaveText("Alle Bereiche");
+    await expect(area).toHaveText("Alle Bereiche");
     await expect(ownCourse).toBeVisible();
 
     // A selection made on another day returns to that day.
     await page.getByRole("navigation", { name: "Tage blättern" }).getByRole("link", { name: "Nächster Tag" }).click();
     await expect(page).toHaveURL(/datum=/u);
     const shownDay = new URL(page.url()).searchParams.get("datum");
-    await area.selectOption("area-own");
-    await showArea.click();
+    await chooseArea(/^Eigener Bereich \(\d+ Kurs/u);
     await expect(page).toHaveURL(new RegExp(`/intern/heute\\?datum=${shownDay}$`, "u"));
-    await expect(area).toHaveValue("area-own");
+    await expect(area).toHaveText(/^Eigener Bereich \(\d+ Kurs/u);
     await expect(foreignCourse).toHaveCount(0);
 
     // On a day with too few courses to offer the selection, the saved area still applies and stays changeable.
     await page.goto("/intern/heute?datum=2020-01-01");
-    await expect(area).toHaveValue("area-own");
+    await expect(area).toHaveText("Eigener Bereich (0 Kurse)");
     await expect(page.getByText("Im Bereich Eigener Bereich studiert an diesem Tag kein Kurs.")).toBeVisible();
-    await area.selectOption({ label: "Alle Bereiche" });
-    await showArea.click();
+    await chooseArea("Alle Bereiche");
     await expect(page).toHaveURL(/datum=2020-01-01$/u);
     await expect(area).toHaveCount(0);
     await page.goto(`/intern/heute?datum=${shownDay}`);
     await expect(foreignCourse).toBeVisible();
 
-    /* A choice left unsubmitted does not outlast a change of day. Here the day before has no option for it any more:
-       the field must fall back to the saved area, not to „Alle Bereiche“ while the list stays filtered. */
+    // Closing the open list with Escape leaves focus on the combobox and keeps day arrow shortcuts from firing.
     await page.goto("/intern/heute?datum=2026-10-01");
-    await area.selectOption("area-foreign");
-    await showArea.click();
+    await chooseArea(/^Fremder Bereich \(\d+ Kurse\)$/u);
     await expect(ownCourse).toHaveCount(0);
-    await area.selectOption("area-own");
+    await area.click();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Escape");
+    await expect(area).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(page).toHaveURL(/datum=2026-10-01$/u);
     await page.getByRole("navigation", { name: "Tage blättern" }).getByRole("link", { name: "Vorheriger Tag" }).click();
     await expect(page).toHaveURL(/datum=2026-09-30$/u);
-    await expect(area).toHaveValue("area-foreign");
-    await area.selectOption({ label: "Alle Bereiche" });
-    await showArea.click();
+    await expect(area).toHaveText(/^Fremder Bereich \(\d+ Kurse\)$/u);
+
+    // While an area switch is in flight, stale courses stay inert and cannot be reached with Tab.
+    let releaseSwitch!: () => void;
+    const delayed = new Promise<void>((resolve) => {
+      releaseSwitch = resolve;
+    });
+    const holdAction = async (route: import("@playwright/test").Route) => {
+      if (route.request().method() === "POST") await delayed;
+      await route.continue();
+    };
+    await page.route("**/intern/heute?datum=2026-09-30", holdAction);
+    try {
+      await chooseArea("Alle Bereiche");
+      const areaContent = page.locator(".course-area-content");
+      await expect(areaContent).toHaveAttribute("inert", "");
+      await page.keyboard.press("Tab");
+      await expect(areaContent.locator(":focus")).toHaveCount(0);
+      releaseSwitch();
+      await expect(areaContent).not.toHaveAttribute("inert", "");
+    } finally {
+      releaseSwitch();
+      await page.unroute("**/intern/heute?datum=2026-09-30", holdAction);
+    }
     await expect(page).toHaveURL(/datum=2026-09-30$/u);
+  });
+
+  await test.step("keep the overview area selector working when JavaScript files fail to load", async () => {
+    const blockScripts = (route: import("@playwright/test").Route) => route.abort();
+    await page.route("**/*.js", blockScripts);
+    try {
+      await page.goto("/intern");
+      const nativeArea = page.locator('select[name="areaId"]');
+      await expect(nativeArea).toBeVisible();
+      await nativeArea.selectOption("area-foreign");
+      await page.getByRole("button", { name: "Anzeigen" }).click();
+      await expect(foreignCourse).toBeVisible();
+      await expect(ownCourse).toHaveCount(0);
+      await nativeArea.selectOption("area-own");
+      await page.getByRole("button", { name: "Anzeigen" }).click();
+      await expect(ownCourse).toBeVisible();
+    } finally {
+      await page.unroute("**/*.js", blockScripts);
+    }
   });
 
   await page.goto("/intern/kurse/e2e-course");
@@ -1112,4 +1311,48 @@ test("retains transfer targets after a server-side validation error and clears t
   await save.press("Enter");
   await expect(form.getByText("2 eigenständige Termine wurden gespeichert", { exact: false })).toBeVisible();
   await expect(target).not.toBeChecked();
+});
+
+test("reports a revoked area and drops it from the open selector without reloading", async ({ page }) => {
+  const databasePath = path.join(process.cwd(), "data", "e2e.sqlite");
+  const sqlite = new Database(databasePath);
+  try {
+    sqlite.pragma("foreign_keys = ON");
+    sqlite.exec(`
+      INSERT INTO areas VALUES ('area-revoked', 'Entzogener Bereich', 'entzogener bereich');
+      INSERT INTO programs VALUES ('program-revoked', 'area-revoked', 'Entzogen', 'ENT', 6);
+      INSERT INTO courses (id, program_id, code, normalized_code, study_start, study_end, published_at, updated_at, updated_by_account_id)
+        VALUES ('e2e-revoked-course', 'program-revoked', 'ENT26E2E', 'ent26e2e', '2026-10-01', '2029-09-30', NULL, '2026-01-01T00:00:00.000Z', 'system-admin');
+      INSERT OR IGNORE INTO area_assignments VALUES ('area-editor', 'area-foreign'), ('area-editor', 'area-revoked');
+    `);
+
+    await signIn(page, "editor@test.invalid");
+    const area = page.getByRole("combobox", { name: "Bereich", exact: true });
+    const areaList = page.getByRole("listbox", { name: "Bereich", exact: true });
+    await expect(area).toHaveText("Alle Bereiche");
+
+    // Revoke the area while the tab stays open.
+    sqlite.prepare("DELETE FROM area_assignments WHERE user_id = 'area-editor' AND area_id = 'area-revoked'").run();
+
+    await area.click();
+    await areaList.getByRole("option", { name: "Entzogener Bereich (1 Kurs)" }).click();
+
+    await expect(page.getByRole("alert").filter({
+      hasText: "Dieser Bereich steht Ihnen nicht mehr zur Verfügung.",
+    })).toBeVisible();
+    await expect(area).toHaveText("Alle Bereiche");
+
+    // Without reloading, the revoked area is no longer offered in the selector.
+    await area.click();
+    await expect(areaList.getByRole("option", { name: /Entzogener Bereich/u })).toHaveCount(0);
+    await expect(areaList.getByRole("option", { name: /^Fremder Bereich/u })).toBeVisible();
+  } finally {
+    sqlite.exec(`
+      DELETE FROM area_assignments WHERE user_id = 'area-editor' AND area_id IN ('area-foreign', 'area-revoked');
+      DELETE FROM courses WHERE id = 'e2e-revoked-course';
+      DELETE FROM programs WHERE id = 'program-revoked';
+      DELETE FROM areas WHERE id = 'area-revoked';
+    `);
+    sqlite.close();
+  }
 });

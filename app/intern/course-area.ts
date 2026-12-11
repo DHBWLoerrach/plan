@@ -1,5 +1,6 @@
 import "server-only";
 
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -24,7 +25,9 @@ export async function readCourseAreaSelection(account: ActiveAccount, view: Cour
   return courseAreaChoice(shown, managed, savedAreaId, view === "today");
 }
 
-export async function selectCourseAreaAction(view: CourseAreaView, formData: FormData) {
+export type CourseAreaActionResult = { error?: string } | void;
+
+export async function selectCourseAreaAction(view: CourseAreaView, formData: FormData): Promise<CourseAreaActionResult> {
   "use server";
 
   const askedDay = view === "today" ? requestedDay(formData.get("datum")) : null;
@@ -38,9 +41,11 @@ export async function selectCourseAreaAction(view: CourseAreaView, formData: For
   const today = berlinCalendarDay();
   // The day page offers the areas of the day it shows, and the selection returns to that day and view.
   const day = askedDay ?? today;
+  const path = view === "today" ? "/intern/heute" : "/intern";
   // Any area of the account may be chosen: the day page offers a saved one even on a day too quiet for the selection.
-  if (managesAnyArea(account) && typeof areaId === "string" &&
-    ((view === "today" && areaId === "") || managedCourseAreaCounts(sqlite, account).some((area) => area.id === areaId))) {
+  const allowed = managesAnyArea(account) && typeof areaId === "string" &&
+    ((view === "today" && areaId === "") || managedCourseAreaCounts(sqlite, account).some((area) => area.id === areaId));
+  if (allowed) {
     (await cookies()).set(courseAreaCookieName(view, account.id), areaId, {
       httpOnly: true,
       sameSite: "lax",
@@ -48,7 +53,14 @@ export async function selectCourseAreaAction(view: CourseAreaView, formData: For
       path: "/intern",
       maxAge: areaId ? 365 * 24 * 60 * 60 : 0,
     });
+  } else if (formData.get("stay") === "1") {
+    // Re-render the open tab so revoked areas disappear from the selector without requiring a manual reload.
+    revalidatePath(path);
+    return { error: "Dieser Bereich steht Ihnen nicht mehr zur Verfügung." };
   }
+
+  // Scripted selections refresh the current route in place so focus stays on the trigger; plain form POSTs still redirect.
+  if (formData.get("stay") === "1") return;
 
   redirect(view === "today" ? dayPageHref({ day, view: dayView }, today) : "/intern");
 }

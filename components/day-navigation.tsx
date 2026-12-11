@@ -14,7 +14,7 @@ type DayNavigationProps = { previousHref: string | null; todayHref: string; next
 function arrowsTaken(): boolean {
   const active = document.activeElement;
   if (!active) return false;
-  if (active.closest("input, select, textarea, [contenteditable], [role=dialog]")) return true;
+  if (active.closest("input, select, textarea, [contenteditable], [role=combobox], [role=listbox], [role=dialog]")) return true;
   const region = active.closest("[role=region]");
   return !!region && region.scrollWidth > region.clientWidth;
 }

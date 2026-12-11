@@ -6,7 +6,7 @@ import { Fragment, Suspense } from "react";
 
 import { CalendarLocation } from "@/components/calendar-location";
 import { EventTimeText } from "@/components/event-time-text";
-import { CourseAreaSelector } from "@/components/course-area-selector";
+import { CourseAreaContent, CourseAreaScope, CourseAreaSelector } from "@/components/course-area-selector";
 import { DayGridDetails, DayGridEntry } from "@/components/day-grid-details";
 import { DayGridNow } from "@/components/day-grid-now";
 import { DayNavigation } from "@/components/day-navigation";
@@ -254,50 +254,53 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
         <DayPicker key={selectedArea?.id ?? ""} day={day} today={today} view={view} area={selectedArea ? { id: selectedArea.id, name: selectedArea.name } : null} />
       </DayNavigation>
     </header>
-    {/* Keyed by the day: a choice left unsubmitted would otherwise outlast the change of day, and where the new day has
-        no option for it the field would show „Alle Bereiche“ while the saved area still filters the list. */}
+    {/* Keyed by the day so an open list closes on day change and the unscripted fallback drops any unsubmitted choice. */}
     {/* The area and the view share one row where both fit: both choose what the page below shows. */}
-    <div className="today-controls">
-      {areas.length > 0 ? <CourseAreaSelector key={day} areas={areas} selectedArea={selectedArea}
-        allowAll action={selectCourseAreaAction.bind(null, "today")}>
-        {day !== today ? <input type="hidden" name="datum" value={day} /> : null}
-        {view === "grid" ? <input type="hidden" name="ansicht" value="raster" /> : null}
-      </CourseAreaSelector> : null}
-      {/* The board of today stands between the switch and the view it switches, so the switch leads past it. */}
-      <DayViewSwitch listHref={`${href({ day, view: "list" })}#${dayViewStartId}`} gridHref={`${href({ day, view: "grid" })}#${dayViewStartId}`}
-        current={view} />
-    </div>
-    {day === today && programs.length ? <section className="now-board" aria-labelledby="now-board-heading">
-      <h2 id="now-board-heading" className="now-board__name">Jetzt</h2>
-      <Suspense fallback={<p className="now-board__empty" {...pending}>Kalendertermine werden geladen…</p>}>
-        <TodayBoard day={day} courses={shownCourses.map(({ id, code }) => ({ id, code }))} />
-      </Suspense>
-    </section> : null}
-    <DayViewStart view={view} />
-    {programs.length
-      ? <GridDetails>{programs.map((program) => {
-        const courses = program.years.flatMap((year) => year.courses);
-        return <section className="program-group" key={program.id}>
-          <h2 className="program-group__name" id={`program-${program.id}`}>
-            <span className="program-group__abbreviation">{program.abbreviation}</span> {program.name}
-            {/* An area bearing the name of its study program would only repeat it, as in the course list. */}
-            {namesAreas && program.areaName !== program.name ? <span className="program-group__area"> {program.areaName}</span> : null}
-          </h2>
-          {/* Keyed by the day, so that a change of day shows it loading anew; a kept boundary would instead hold the
-              previous day on screen until the slowest feed has answered. */}
-          {view === "list"
-            ? <ul className="today-courses">{courses.map((course) => <li className="today-course" key={course.id}>
-              <div>
-                <CourseHeading course={course} day={day} today={today} className="today-course__code" />
-                <p className="today-course__standing">{course.currentPhase}</p>
-              </div>
-              <Suspense key={day} fallback={<p className="today-course__note" {...pending}>Kalendertermine werden geladen…</p>}>
-                <CourseDay courseCode={course.code} day={day} dayPhrase={dayPhrase} noteClassName="today-course__note" />
-              </Suspense>
-            </li>)}</ul>
-            : <ProgramDayGrid programId={program.id} courses={courses} day={day} today={today} dayPhrase={dayPhrase} hours={gridHours!} />}
-        </section>;
-      })}</GridDetails>
-      : <p className="empty-note">{selectedArea ? `Im Bereich ${selectedArea.name}` : "In Ihren Bereichen"} studiert {relativeName?.toLowerCase() ?? "an diesem Tag"} kein Kurs.</p>}
+    <CourseAreaScope>
+      <div className="today-controls">
+        {areas.length > 0 ? <CourseAreaSelector key={day} areas={areas} selectedArea={selectedArea}
+          allowAll action={selectCourseAreaAction.bind(null, "today")}>
+          {day !== today ? <input type="hidden" name="datum" value={day} /> : null}
+          {view === "grid" ? <input type="hidden" name="ansicht" value="raster" /> : null}
+        </CourseAreaSelector> : null}
+        {/* The board of today stands between the switch and the view it switches, so the switch leads past it. */}
+        <DayViewSwitch listHref={`${href({ day, view: "list" })}#${dayViewStartId}`} gridHref={`${href({ day, view: "grid" })}#${dayViewStartId}`}
+          current={view} />
+      </div>
+      <CourseAreaContent>
+        {day === today && programs.length ? <section className="now-board" aria-labelledby="now-board-heading">
+          <h2 id="now-board-heading" className="now-board__name">Jetzt</h2>
+          <Suspense fallback={<p className="now-board__empty" {...pending}>Kalendertermine werden geladen…</p>}>
+            <TodayBoard day={day} courses={shownCourses.map(({ id, code }) => ({ id, code }))} />
+          </Suspense>
+        </section> : null}
+        <DayViewStart view={view} />
+        {programs.length
+          ? <GridDetails>{programs.map((program) => {
+            const courses = program.years.flatMap((year) => year.courses);
+            return <section className="program-group" key={program.id}>
+              <h2 className="program-group__name" id={`program-${program.id}`}>
+                <span className="program-group__abbreviation">{program.abbreviation}</span> {program.name}
+                {/* An area bearing the name of its study program would only repeat it, as in the course list. */}
+                {namesAreas && program.areaName !== program.name ? <span className="program-group__area"> {program.areaName}</span> : null}
+              </h2>
+              {/* Keyed by the day, so that a change of day shows it loading anew; a kept boundary would instead hold the
+                  previous day on screen until the slowest feed has answered. */}
+              {view === "list"
+                ? <ul className="today-courses">{courses.map((course) => <li className="today-course" key={course.id}>
+                  <div>
+                    <CourseHeading course={course} day={day} today={today} className="today-course__code" />
+                    <p className="today-course__standing">{course.currentPhase}</p>
+                  </div>
+                  <Suspense key={day} fallback={<p className="today-course__note" {...pending}>Kalendertermine werden geladen…</p>}>
+                    <CourseDay courseCode={course.code} day={day} dayPhrase={dayPhrase} noteClassName="today-course__note" />
+                  </Suspense>
+                </li>)}</ul>
+                : <ProgramDayGrid programId={program.id} courses={courses} day={day} today={today} dayPhrase={dayPhrase} hours={gridHours!} />}
+            </section>;
+          })}</GridDetails>
+          : <p className="empty-note">{selectedArea ? `Im Bereich ${selectedArea.name}` : "In Ihren Bereichen"} studiert {relativeName?.toLowerCase() ?? "an diesem Tag"} kein Kurs.</p>}
+      </CourseAreaContent>
+    </CourseAreaScope>
   </section></SiteShell>;
 }
