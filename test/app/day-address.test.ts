@@ -10,6 +10,12 @@ describe("day page addresses", () => {
     expect(dayPageHref({ day: "2026-12-11", view: "grid" }, "2026-12-10")).toBe("/intern/heute?datum=2026-12-11&ansicht=raster");
   });
 
+  // A page that names its day may outlive it; its link to the day that was today still names that day after midnight.
+  it("names every day, today too, for a page that names its own", () => {
+    expect(dayPageHref({ day: "2026-12-10", view: "list" }, null)).toBe("/intern/heute?datum=2026-12-10");
+    expect(dayPageHref({ day: "2026-12-10", view: "grid" }, null)).toBe("/intern/heute?datum=2026-12-10&ansicht=raster");
+  });
+
   it("accepts only a single valid day", () => {
     expect(requestedDay("2026-12-11")).toBe("2026-12-11");
     expect(requestedDay("2027-02-30")).toBeNull();

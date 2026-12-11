@@ -18,9 +18,14 @@ export function courseWeekHref(courseId: string, day: string, today: string): st
   return `/intern/kurse/${courseId}?kalender=woche${day !== today ? `&datum=${day}` : ""}`;
 }
 
-/** The address of the day page. Today's has no date and the list no view, so `/intern/heute` is today as a list. */
-export function dayPageHref({ day, view }: DayPage, today: string): string {
-  return `/intern/heute${dayPageQuery({ day: day === today ? null : day, view })}`;
+/**
+ * The address of the day page. The list has no view, and `undatedDay` no date: today where the address is built for
+ * whatever day it is when followed, so `/intern/heute` is today as a list. A page that names its day passes null, so
+ * that its links keep naming theirs: one left open past midnight would otherwise lead from yesterday's "today" to the
+ * new one. The page itself leads a date that is today to the address without it.
+ */
+export function dayPageHref({ day, view }: DayPage, undatedDay: string | null): string {
+  return `/intern/heute${dayPageQuery({ day: day === undatedDay ? null : day, view })}`;
 }
 
 function dayPageQuery({ day, view }: { day: string | null; view: DayView }): string {

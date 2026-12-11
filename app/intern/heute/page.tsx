@@ -220,10 +220,11 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
   if (!managesAnyArea(account)) redirect("/intern");
   const today = berlinCalendarDay();
   const day = asked ?? today;
-  const href = (page: { day: string; view: DayView }) => dayPageHref(page, today);
   /* Today and the list have one address each, the one without their parameter; a date or view that is none — invalid,
      empty or given twice — goes there too. */
-  if ((raw.datum !== undefined && day === today) || (raw.ansicht !== undefined && view === "list")) redirect(href({ day, view }));
+  if ((raw.datum !== undefined && day === today) || (raw.ansicht !== undefined && view === "list")) redirect(dayPageHref({ day, view }, today));
+  // Only today's page, whose own address has no date, links to today without one.
+  const href = (page: { day: string; view: DayView }) => dayPageHref(page, asked ? null : today);
   const previousDay = adjacentDay(day, -1);
   const nextDay = adjacentDay(day, 1);
   const relativeName = relativeDayName(day, today);
@@ -248,7 +249,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
           section it names is named by the date as well. The non-breaking space keeps the dot with the name. */}
       <h1 id="today-heading">{relativeName ?? weekdayName(day)}{"\u00a0"}<span className="day-heading__separator" aria-hidden="true">·</span>{" "}
         <time className="day-heading__date" dateTime={day}>{formatLongCalendarDay(day, { weekday: !!relativeName })}</time></h1>
-      <DayNavigation previousHref={previousDay && href({ day: previousDay, view })} todayHref={href({ day: today, view })}
+      <DayNavigation previousHref={previousDay && href({ day: previousDay, view })} todayHref={dayPageHref({ day: today, view }, today)}
         nextHref={nextDay && href({ day: nextDay, view })}>
         {/* Keyed by the area: the marks it has read count the courses of the area it was shown for. */}
         <DayPicker key={selectedArea?.id ?? ""} day={day} today={today} view={view} area={selectedArea ? { id: selectedArea.id, name: selectedArea.name } : null} />

@@ -13,7 +13,9 @@ Nach der Anmeldung öffnet die Seite **Tagesplan** (`/intern/heute`): Sie zeigt 
 Kurs der eigenen Bereiche, dessen Studienzeitraum den heutigen Tag umfasst, die
 Kalendertermine des Tages aus demselben Feed. Sie blättert tageweise vor und zurück
 (`/intern/heute?datum=JJJJ-MM-TT`, von 1900 bis 2199) und zeigt dann die Kurse, die an diesem Tag studieren. Ein solcher
-Link führt auch über die Anmeldung hinweg zu seinem Tag, und ein gewählter Bereich gilt
+Link führt auch über die Anmeldung hinweg zu seinem Tag. Eine Seite mit Datum verlinkt jeden
+Tag mit Datum, auch den heutigen; so führt sie auch nach Mitternacht noch zu den Tagen, die
+sie nennt, und ein Datum, das heute ist, landet wieder bei `/intern/heute`. Ein gewählter Bereich gilt
 an jedem Tag, auch wenn zu wenige Kurse studieren, um die Auswahl sonst anzubieten.
 Jeder andere Tag lässt sich als Datum eintippen oder im Kalender wählen, der die Tage mit
 Kalenderterminen im gewählten Bereich oder den eigenen Bereichen markiert.

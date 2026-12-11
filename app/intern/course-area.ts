@@ -62,5 +62,6 @@ export async function selectCourseAreaAction(view: CourseAreaView, formData: For
   // Scripted selections refresh the current route in place so focus stays on the trigger; plain form POSTs still redirect.
   if (formData.get("stay") === "1") return;
 
-  redirect(view === "today" ? dayPageHref({ day, view: dayView }, today) : "/intern");
+  // A page that named its day goes back to that day, even when the form is sent after midnight.
+  redirect(view === "today" ? dayPageHref({ day, view: dayView }, askedDay ? null : today) : "/intern");
 }

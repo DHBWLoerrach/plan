@@ -87,7 +87,16 @@ it("goes to a day chosen in the calendar or typed, keeping the view", async () =
   const field = screen.getByLabelText("Datum");
   await act(async () => fireEvent.change(field, { target: { value: "10.12.2026" } }));
   await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
-  expect(push).toHaveBeenLastCalledWith("/intern/heute?ansicht=raster");
+  // Today by its date: the page names its day, and may be left open past midnight, when 10.12. is no longer today.
+  expect(push).toHaveBeenLastCalledWith("/intern/heute?datum=2026-12-10&ansicht=raster");
+});
+
+it("goes from today's page, whose address has no date, to today without one", async () => {
+  render(createElement(DayPicker, { day: "2026-12-10", today: "2026-12-10", view: "list", area: null }));
+  const field = screen.getByLabelText("Datum");
+  await act(async () => fireEvent.change(field, { target: { value: "11.12.2026" } }));
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(push).toHaveBeenLastCalledWith("/intern/heute?datum=2026-12-11");
 });
 
 /* A day typed into the field may lie in any month; reading that month's marks would ask every feed of its courses for

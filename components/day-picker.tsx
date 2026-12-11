@@ -127,7 +127,7 @@ export function DayPicker({ day, today, view, area }: DayPickerProps) {
         setValue(next);
         /* The shown day too: picked again while the page of another is on its way, it has to replace that change
            rather than be lost to it. */
-        router.push(dayPageHref({ day: next, view }, today));
+        router.push(dayPageHref({ day: next, view }, day === today ? today : null));
       }}>
       {({ invalid }) => <>
         <DatePickerInput id={inputId} className="day-picker__input" />

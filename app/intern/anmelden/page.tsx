@@ -15,7 +15,9 @@ export default async function SignInPage({ searchParams }: PageProps<"/intern/an
   // Only a valid day and view are carried through: the destination is built here, never taken from the address as it
   // stands.
   const today = berlinCalendarDay();
-  const destination = dayPageHref({ day: requestedDay(searchParam(raw, "datum")) ?? today, view: requestedView(searchParam(raw, "ansicht")) }, today);
+  // A day asked for stays named: the form may be sent after midnight, when it is no longer today.
+  const asked = requestedDay(searchParam(raw, "datum"));
+  const destination = dayPageHref({ day: asked ?? today, view: requestedView(searchParam(raw, "ansicht")) }, asked ? null : today);
   // A valid session belongs in the internal area, not in front of the sign-in form again — whoever returns from the
   // public pages stays signed in.
   if (await getActiveAccount()) redirect(destination);
