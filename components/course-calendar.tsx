@@ -150,7 +150,7 @@ export function CalendarEventList({
   const groups = calendarGroups(events, anchor);
   if (!groups.length) return <p className={styles.empty}>Keine Kalendertermine ab diesem Datum im Vorlesungskalender.</p>;
 
-  return <div className={styles.groups}>
+  return <div className={styles.groups} data-calendar-entries="">
     {groups.map((group) => <section className={styles.day} key={group.date}>
       <h3>{onOpenWeek
         ? <button className={styles.dayLink} type="button" onClick={() => onOpenWeek(group.date)} title="Wochenansicht öffnen">{dayFormatter.format(date(group.date))}</button>
@@ -374,9 +374,9 @@ export function CourseCalendar({
   const [announcement, setAnnouncement] = useState("");
   const lastLoadedAt = useRef(0);
   const calendar = useRef<HTMLElement>(null);
-  /* Reading the feed again replaces every entry. While someone works with them — the focus in a grid of entries, or an
-     entry's details open, which their button says with aria-expanded — that would change or take away what they are
-     reading or about to press, so a refresh in the background waits until they are done. */
+  /* Reading the feed again replaces every entry. While someone works with them — the focus on an entry of a grid or the
+     list, or an entry's details open, which their button says with aria-expanded — that would change or take away what
+     they are reading or about to press, so a refresh in the background waits until they are done. */
   const inUse = useCallback(() => {
     const element = calendar.current;
     const focused = document.activeElement;
@@ -396,6 +396,9 @@ export function CourseCalendar({
    * no longer on screen, and putting it up only to replace it a moment later would show a stranger's week.
    */
   const refresh = useCallback(async (requestedAnchor: string, requestedView: CourseCalendarView, announce = true, background = false) => {
+    // A refresh in the background only ever reads the period on screen, so it yields to any request already under way:
+    // taking its place would have the answer to a period someone opened dropped as a background one.
+    if (background && (requestInFlight.current || pendingRequest.current)) return;
     pendingRequest.current = { anchor: requestedAnchor, view: requestedView, announce, background };
     if (requestInFlight.current) return;
     requestInFlight.current = true;

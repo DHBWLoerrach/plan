@@ -213,3 +213,33 @@ it("opens a month entry's details in the same panel as the week's, and gives the
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(document.activeElement).toBe(trigger);
 });
+
+it("lets a period someone opened answer, even when a refresh in the background falls due meanwhile", async () => {
+  week();
+  let answer!: (response: Response) => void;
+  vi.mocked(fetch).mockReset().mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Nächste Woche" })));
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now + 11 * 60_000);
+  await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  const next = { ...entry("next", "Termin der nächsten Woche", "", ""), start: "2026-08-19T10:00:00.000Z", end: "2026-08-19T11:00:00.000Z" };
+  await act(async () => answer(Response.json({ events: [next] })));
+  act(() => screen.getByRole("region", { name: "Wochenkalender" }).focus());
+  await vi.waitFor(() => expect(screen.getByRole("button", { name: "10:00–11:00 Termin der nächsten Woche" })).toBeTruthy());
+  expect(screen.getByRole("status").textContent).toBe("Vorlesungskalender wurde aktualisiert.");
+  clock.mockRestore();
+});
+
+it("waits while the focus is on an entry of the list, such as its online room", async () => {
+  render(createElement(CourseCalendar, {
+    courseId: "course-1", initialAnchor: "2026-08-10", initialView: "list",
+    initialResult: { kind: "available", events: [alpha, beta] },
+  }));
+  act(() => screen.getByRole("link", { name: /meet\.example\.invalid\/alpha|Online-Raum/u }).focus());
+  await timeToReadAgain([beta]);
+  expect(fetch).not.toHaveBeenCalled();
+});
