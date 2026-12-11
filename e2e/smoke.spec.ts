@@ -66,7 +66,7 @@ test("sets a password from a link and signs in", async ({ page }) => {
   await page.getByLabel("Passwort", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Anmelden" }).click();
   await expect(page).toHaveURL(/\/intern\/heute\?datum=2020-01-15$/u);
-  await expect(page.getByRole("heading", { level: 1, name: "Mittwoch, 15. Januar 2020" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Mittwoch 15. Januar 2020" })).toBeVisible();
 });
 
 /** The focus ring a control draws, read whole: a color alone is computed even where no ring is drawn. */
@@ -522,7 +522,7 @@ test("opens on the own areas and keeps foreign courses read-only, confirming wit
     await days.getByRole("link", { name: "Nächster Tag" }).click();
     await expect(page).toHaveURL(/\/intern\/heute\?datum=\d{4}-\d{2}-\d{2}$/u);
     const tomorrow = new URL(page.url()).searchParams.get("datum")!;
-    await expect(page.getByRole("heading", { level: 1, name: "Morgen" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /^Morgen (Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d{1,2}\. \p{L}+ \d{4}$/u })).toBeVisible();
     await expect(page).toHaveTitle(/^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), /u);
     await expect(dayRow.getByRole("link")).toHaveAttribute("href", `/intern/kurse/e2e-course?kalender=woche&datum=${tomorrow}`);
     await expect(dayRow.getByText("Kein Vorlesungskalender gefunden.")).toBeVisible();
@@ -604,7 +604,8 @@ test("opens on the own areas and keeps foreign courses read-only, confirming wit
     await field.fill("15.01.2020");
     await field.press("Enter");
     await expect(page).toHaveURL(/\/intern\/heute\?datum=2020-01-15&ansicht=raster$/u);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mittwoch, 15. Januar 2020");
+    // A day further away is headed by its weekday where the near ones have their relative name, the date beside both.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Mittwoch 15. Januar 2020");
     await expect(field).toHaveValue("15.01.2020");
 
     // A day outside the page's range stays where it is and says which days it takes.

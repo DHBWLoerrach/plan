@@ -147,6 +147,12 @@ p[role="status"] { margin: 0; color: var(--success); }
 .course-overview__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .45rem; }
 .course-overview__separator { color: var(--gray); }
 .course-overview__count { margin: 0; color: var(--gray); font-size: .9rem; font-variant-numeric: tabular-nums; }
+/* The day page's heading: the name of the day large, the date beside it in the color of the course count and the
+   size of running text, on the same baseline. Further away the weekday alone does not say which one, so the date is
+   read there, not merely checked. Both are text of one heading; where the line is too short the date moves below as
+   a whole, while the dot stays with the name. */
+.day-heading__separator, .day-heading__date { color: var(--gray); font-size: 1rem; font-weight: 400; letter-spacing: 0; }
+.day-heading__date { display: inline-block; font-variant-numeric: tabular-nums; }
 /* The filter bar: a thin border, a quiet surface, small labels, and below them the row that acts. It stands above the
    course list just as it stands above the public search — both narrow down the same kind of list, so they look alike
    and differ only where the page demands it. The bar carries no weight of its own: what it narrows down is the reason
@@ -572,7 +578,9 @@ p[role="status"] { margin: 0; color: var(--success); }
 .day-picker [data-slot="date-picker"] { display: flex; flex-wrap: wrap; gap: .45rem; max-width: 100%; }
 /* Below field and button and no wider than both together: the message must not widen the navigation it sits in. */
 .day-picker__error { order: 1; flex: 1 0 100%; width: 0; min-width: 100%; color: var(--error); font-size: .85rem; font-weight: 700; }
-.day-picker__input { width: 8rem; max-width: 100%; min-height: 2.5rem; padding: .45rem .6rem; font-variant-numeric: tabular-nums; }
+/* As wide as ten digits, which a date in the field's format fits with room to spare, since its two dots are narrower
+   than a digit. The format is a description of the field, not a placeholder, so no wider text needs to fit. */
+.day-picker__input { width: calc(10ch + 1.2rem + 2px); max-width: 100%; min-height: 2.5rem; padding: .45rem .6rem; font-variant-numeric: tabular-nums; }
 .day-picker__input[data-invalid] { border-color: var(--error); }
 .day-picker__trigger, .day-picker__step { min-height: 2.5rem; padding: .45rem .75rem; border: 1px solid var(--field-border); background: #fff; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
 .day-picker__trigger:hover, .day-picker__trigger[data-open], .day-picker__step:hover { background: var(--surface); }

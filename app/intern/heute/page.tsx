@@ -17,7 +17,7 @@ import { NowBoard, type NowBoardEntry } from "@/components/now-board";
 import { SiteShell } from "@/components/site-shell";
 import { sqlite } from "@/lib/db";
 import { berlinCalendarDay, berlinWallMinute, currentInstant } from "@/lib/domain/calendar-day";
-import { formatLongCalendarDay, relativeDayName } from "@/lib/domain/calendar-format";
+import { formatLongCalendarDay, relativeDayName, weekdayName } from "@/lib/domain/calendar-format";
 import {
   calendarDescriptionParts,
   calendarEventDateTimeOnDay,
@@ -243,10 +243,11 @@ export default async function TodayPage({ searchParams }: PageProps<"/intern/heu
 
   return <SiteShell section="heute"><section className="today" aria-labelledby="today-heading">
     <header className="course-overview__header">
-      {relativeName
-        ? <div className="course-overview__title"><h1 id="today-heading">{relativeName}</h1><span className="course-overview__separator" aria-hidden="true">·</span>
-          <p className="course-overview__count"><time dateTime={day}>{formatLongCalendarDay(day)}</time></p></div>
-        : <div className="course-overview__title"><h1 id="today-heading"><time dateTime={day}>{formatLongCalendarDay(day)}</time></h1></div>}
+      {/* Every day is headed the same way, a short name and the date beside it, so the heading keeps its shape while
+          paging: the relative name where there is one, the weekday further away. Both stand in the heading, so the
+          section it names is named by the date as well. The non-breaking space keeps the dot with the name. */}
+      <h1 id="today-heading">{relativeName ?? weekdayName(day)}{"\u00a0"}<span className="day-heading__separator" aria-hidden="true">·</span>{" "}
+        <time className="day-heading__date" dateTime={day}>{formatLongCalendarDay(day, { weekday: !!relativeName })}</time></h1>
       <DayNavigation previousHref={previousDay && href({ day: previousDay, view })} todayHref={href({ day: today, view })}
         nextHref={nextDay && href({ day: nextDay, view })}>
         {/* Keyed by the area: the marks it has read count the courses of the area it was shown for. */}

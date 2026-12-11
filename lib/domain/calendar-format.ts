@@ -26,9 +26,13 @@ export function formatCalendarDay(day: string, options?: { weekday?: boolean }):
   return options?.weekday ? `${abbreviatedWeekdays[date.getUTCDay()]} ${formatted}` : formatted;
 }
 
-/** A calendar day written out in full, „Donnerstag, 5. November 2026“ — the way a page that is about one day names it. */
-export function formatLongCalendarDay(day: string): string {
-  return `${weekdayName(day)}, ${longDayFormatter.format(utcDate(day))}`;
+/**
+ * A calendar day written out in full, „Donnerstag, 5. November 2026“ — the way a page that is about one day names it.
+ * Without the weekday, „5. November 2026“, for where the weekday is already named next to it.
+ */
+export function formatLongCalendarDay(day: string, options?: { weekday?: boolean }): string {
+  const formatted = longDayFormatter.format(utcDate(day));
+  return options?.weekday === false ? formatted : `${weekdayName(day)}, ${formatted}`;
 }
 
 /** „Gestern“, „Heute“ or „Morgen“ for a day next to the reference day, and nothing for any day further away. */

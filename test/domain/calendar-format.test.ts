@@ -89,6 +89,10 @@ describe("formatLongCalendarDay", () => {
   it("writes weekday, day, month and year out in full", () => {
     expect(formatLongCalendarDay("2026-11-05")).toBe("Donnerstag, 5. November 2026");
   });
+
+  it("leaves the weekday out when asked to", () => {
+    expect(formatLongCalendarDay("2026-11-05", { weekday: false })).toBe("5. November 2026");
+  });
 });
 
 describe("relativeDayName", () => {
