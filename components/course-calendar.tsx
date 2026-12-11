@@ -1,11 +1,13 @@
 "use client";
 
 import { SegmentedControl, SegmentedControlItem } from "@/components/segmented-control";
-import { Fragment, type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { berlinCalendarDay, plusDays, plusMonths } from "@/lib/domain/calendar-day";
 import {
+  calendarEventKeys,
   calendarEventPlacements,
+  calendarEventTimeOnDay,
   calendarGroups,
   calendarMonthDays,
   calendarWeekDays,
@@ -16,6 +18,7 @@ import {
 } from "@/lib/domain/course-calendar";
 
 import { CalendarLocation } from "./calendar-location";
+import { DayGridDetails, EntryDetailsTrigger } from "./day-grid-details";
 import styles from "./course-calendar.module.css";
 
 type CalendarResult =
@@ -34,7 +37,23 @@ type CalendarRequest = { anchor: string; view: CourseCalendarView; announce: boo
 
 const refreshInterval = 10 * 60 * 1_000;
 const pixelsPerMinute = 1.1;
+/** Title and time on two lines, with the padding and border of an entry, need this height. A shorter entry sets both on
+ * one line, time first, and leaves out room and description, which would only take the title's place there; its
+ * details, opened on the entry itself, give them in full. */
+const twoLineEventPixels = 40;
+/** The least height an entry is drawn with, enough for one line and a target to press (WCAG 2.5.8), and the gap kept
+ * below it. */
+const minimumEventPixels = 24;
+const eventGapPixels = 2;
+/** Entries are placed side by side by the minutes they are drawn over, not only those they last. */
+const minimumEventMinutes = (minimumEventPixels + eventGapPixels) / pixelsPerMinute;
+/** A day is at least this wide, and wider by this much for each entry beside another: enough for a short entry's
+ * start, the first letters of its title and an entry's padding and border, so that no two entries overlap. */
+const dayRems = 9;
+const entryColumnRems = 6;
 const minutesPerDay = 24 * 60;
+/** A day of the month shows this many entries, and a button to the week for the rest. */
+const visibleEventsPerDay = 3;
 /* The height of one all-day entry including the gap beneath it, and the padding the slot holding them adds — what
    `.allDayEvent` and `.allDaySlot` are given in the stylesheet. Both columns of the week are set from here, so the
    time scale beside the days keeps standing at the height the days themselves begin at. */
@@ -77,10 +96,34 @@ function dayMinutes(event: CalendarEvent): { from: number; to: number } {
 }
 
 function eventTime(event: CalendarEvent): string {
-  if (!event.allDay) return `${timeFormatter.format(date(event.start))}–${timeFormatter.format(date(event.end))}`;
+  // An entry running past midnight names the day it ends on, as the day page does.
+  if (!event.allDay) return calendarEventTimeOnDay(event);
   return event.start.slice(0, 10) === event.end.slice(0, 10)
     ? "ganztägig"
     : `${shortDateFormatter.format(date(event.start))}–${shortDateFormatter.format(date(event.end))}`;
+}
+
+/**
+ * The key of every entry of the feed, counted over the whole feed rather than over one day: an entry over several days
+ * keeps one key in each of them, and its details, kept under that key, are never those of another entry.
+ */
+function useEventKeys(events: CalendarEvent[]): (events: CalendarEvent[]) => Array<[CalendarEvent, string]> {
+  return useMemo(() => {
+    const keys = calendarEventKeys(events);
+    const keyOf = new Map(events.map((event, index) => [event, keys[index]]));
+    return (some) => some.map((event) => [event, keyOf.get(event)!]);
+  }, [events]);
+}
+
+function entryDetails(event: CalendarEvent, id: string) {
+  return { id, time: eventTime(event), dateTime: event.start, title: event.title, location: event.location, description: event.description };
+}
+
+/** A time split where its end begins, the end with its day if it falls on a later one. */
+function startAndEnd(time: string): [string, string] {
+  // At the dash, so that the space before it, where there is one, stays with the start in the name too.
+  const end = time.indexOf("–");
+  return [time.slice(0, end), time.slice(end)];
 }
 
 function EventLocation({ value }: { value: string }) {
@@ -104,6 +147,7 @@ export function CalendarEventList({
   anchor: string;
   onOpenWeek?: (day: string) => void;
 }) {
+  const withKeys = useEventKeys(events);
   const groups = calendarGroups(events, anchor);
   if (!groups.length) return <p className={styles.empty}>Keine Kalendertermine ab diesem Datum im Vorlesungskalender.</p>;
 
@@ -112,7 +156,7 @@ export function CalendarEventList({
       <h3>{onOpenWeek
         ? <button className={styles.dayLink} type="button" onClick={() => onOpenWeek(group.date)} title="Wochenansicht öffnen">{dayFormatter.format(date(group.date))}</button>
         : dayFormatter.format(date(group.date))}</h3>
-      <ol className={styles.events}>{group.events.map((event, index) => <li className={styles.event} key={`${event.uid}-${event.start}-${index}`}>
+      <ol className={styles.events}>{withKeys(group.events).map(([event, key]) => <li className={styles.event} key={key}>
         <time className={styles.time} dateTime={event.start}>{eventTime(event)}</time>
         <div className={styles.eventMain}>
           <h4>{event.title}</h4>
@@ -129,6 +173,8 @@ function WeekCalendar({ events, anchor, today, onOpenList }: {
   today: string;
   onOpenList: (day: string) => void;
 }) {
+  const withKeys = useEventKeys(events);
+  const scroller = useRef<HTMLDivElement>(null);
   const allDays = calendarWeekDays(anchor);
   const visibleDays = allDays.filter((day, index) => index < 5 || eventsOnCalendarDay(events, day).length > 0);
   const timedEvents = visibleDays.flatMap((day) => eventsOnCalendarDay(events, day).filter((event) => !event.allDay));
@@ -144,9 +190,24 @@ function WeekCalendar({ events, anchor, today, onOpenList }: {
   const bodyHeight = totalMinutes * pixelsPerMinute;
   const allDayByDay = new Map(visibleDays.map((day) => [day, eventsOnCalendarDay(events, day).filter((event) => event.allDay)]));
   const maxAllDay = Math.max(0, ...visibleDays.map((day) => allDayByDay.get(day)!.length));
-  const gridStyle = { "--calendar-day-count": visibleDays.length } as CSSProperties;
+  const placementsByDay = new Map(visibleDays.map((day) =>
+    [day, calendarEventPlacements(eventsOnCalendarDay(events, day).filter((event) => !event.allDay), minimumEventMinutes)]));
+  const dayWidths = visibleDays.map((day) =>
+    Math.max(dayRems, entryColumnRems * Math.max(0, ...placementsByDay.get(day)!.map(({ columns }) => columns))));
+  /* The feed read again can move an entry that has the focus out of the scrolled view — a day before it grows, or the
+     entries of its own day take other columns: it is brought back. */
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused !== scroller.current && scroller.current?.contains(focused)) {
+      focused.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }
+  }, [events]);
+  const gridStyle = {
+    gridTemplateColumns: `4.5rem ${dayWidths.map((rems) => `minmax(${rems}rem, 1fr)`).join(" ")}`,
+    minWidth: `${4.5 + dayWidths.reduce((sum, rems) => sum + rems, 0)}rem`,
+  };
 
-  return <div className={styles.calendarScroller} role="region" aria-label="Wochenkalender" tabIndex={0}>
+  return <DayGridDetails returnFocusTo={scroller}><div className={styles.calendarScroller} ref={scroller} role="region" aria-label="Wochenkalender" tabIndex={0}>
     <div className={styles.weekGrid} style={gridStyle}>
       <div className={styles.weekTimeColumn} aria-hidden="true">
         <div className={styles.weekHeadSpacer} />
@@ -157,42 +218,51 @@ function WeekCalendar({ events, anchor, today, onOpenList }: {
         </div>
       </div>
       {visibleDays.map((day) => {
-        const dayEvents = eventsOnCalendarDay(events, day);
         const allDayEvents = allDayByDay.get(day)!;
-        const placements = calendarEventPlacements(dayEvents.filter((event) => !event.allDay));
+        const placements = placementsByDay.get(day)!;
+        const placementKeys = withKeys(placements.map(({ event }) => event)).map(([, key]) => key);
         return <section className={`${styles.weekDay}${day === today ? ` ${styles.today}` : ""}`} key={day} aria-labelledby={`calendar-day-${day}`}>
           <h3 id={`calendar-day-${day}`} className={styles.weekDayHeading}>
             <button type="button" onClick={() => onOpenList(day)} aria-current={day === today ? "date" : undefined} title="Listenansicht ab diesem Tag" aria-label={`${dayWithoutYearFormatter.format(date(day))}: Listenansicht ab diesem Tag öffnen`}>{shortDayFormatter.format(date(day))}</button>
           </h3>
           {maxAllDay ? <div className={styles.allDaySlot} style={{ height: allDaySlotHeight(maxAllDay) }}>
-            {allDayEvents.map((event, index) => <div className={styles.allDayEvent} key={`${event.uid}-${event.start}-${index}`} title={event.title}>
-              <span className="sr-only">Ganztägig: </span>{event.title}
-            </div>)}
+            {withKeys(allDayEvents).map(([event, key]) =>
+              <EntryDetailsTrigger className={styles.allDayEvent} key={key} details={entryDetails(event, key)}>
+                {/* The space outside the hidden prefix, where the name always keeps it; at the start of the line it shows nothing. */}
+                <span className="sr-only">Ganztägig:</span> {event.title}
+              </EntryDetailsTrigger>)}
           </div> : null}
           <div className={styles.weekDayBody} style={{ height: `${bodyHeight}px`, "--calendar-hour-pixels": `${60 * pixelsPerMinute}px` } as CSSProperties}>
             {placements.map(({ event, column, columns }, index) => {
               const { from, to } = dayMinutes(event);
               const duration = Math.max(to - from, 15);
+              const height = Math.max(duration * pixelsPerMinute - eventGapPixels, minimumEventPixels);
               const placementStyle = {
                 top: `${(from - startMinute) * pixelsPerMinute}px`,
-                height: `${Math.max(duration * pixelsPerMinute - 2, 24)}px`,
+                height: `${height}px`,
                 left: `${(column / columns) * 100}%`,
                 width: `calc(${100 / columns}% - 3px)`,
               };
-              return <article className={styles.weekEvent} style={placementStyle} key={`${event.uid}-${event.start}-${index}`}>
-                <h4>{event.title}</h4>
-                <time dateTime={event.start}>{eventTime(event)}</time>
-                <EventDetails event={event} />
+              const short = height < twoLineEventPixels;
+              const key = placementKeys[index];
+              return <article className={styles.weekEvent} data-short={short ? "" : undefined} style={placementStyle} key={key}>
+                <EntryDetailsTrigger details={entryDetails(event, key)} className={styles.weekEventTrigger}>
+                  {short
+                    ? <time dateTime={event.start}>{startAndEnd(eventTime(event)).map((part, index) => index ? <span key="end">{part}</span> : part)}</time>
+                    : <time dateTime={event.start}>{eventTime(event)}</time>}
+                  {" "}<span className={styles.weekEventTitle}>{event.title}</span>
+                </EntryDetailsTrigger>
+                {short ? null : <EventDetails event={event} />}
               </article>;
             })}
           </div>
         </section>;
       })}
     </div>
-  </div>;
+  </div></DayGridDetails>;
 }
 
-type MonthSelection = { key: string; weekStart: string; event: CalendarEvent };
+type MonthSelection = { key: string; day: string; weekStart: string };
 
 function MonthCalendar({ events, anchor, today, onOpenWeek }: {
   events: CalendarEvent[];
@@ -200,6 +270,7 @@ function MonthCalendar({ events, anchor, today, onOpenWeek }: {
   today: string;
   onOpenWeek: (day: string) => void;
 }) {
+  const withKeys = useEventKeys(events);
   const [selection, setSelection] = useState<MonthSelection | null>(null);
   const selectionTrigger = useRef<HTMLButtonElement | null>(null);
   const selectionDetail = useRef<HTMLElement | null>(null);
@@ -222,20 +293,41 @@ function MonthCalendar({ events, anchor, today, onOpenWeek }: {
     if (selection) selectionDetail.current?.focus();
   }, [selection]);
 
+  /* The open details show the entry as the feed has it now, read again since they were opened — while its day still
+     shows its button: one moved past the first three by an earlier entry has nothing left to close them from. */
+  const currentEvents = new Map(days.flatMap((day) =>
+    withKeys(eventsOnCalendarDay(events, day).slice(0, visibleEventsPerDay)).map(([event, key]): [string, CalendarEvent] => [`${day}-${key}`, event])));
+  // An entry the feed no longer has, or has at another time, closes its details.
+  if (selection && !currentEvents.has(selection.key)) setSelection(null);
+  const selectedEvent = selection && currentEvents.get(selection.key);
+  /* Details closed with their entry gone leave no button to give the focus back to: a focus in them goes to their day,
+     which opens its week, rather than to the page. Details closed from their button give it back there themselves. */
+  const detailRef = (node: HTMLElement | null) => {
+    selectionDetail.current = node;
+    if (!node || !selection) return;
+    const { day } = selection;
+    return () => {
+      if (!node.contains(document.activeElement)) return;
+      window.requestAnimationFrame(() => {
+        if (!selectionTrigger.current?.isConnected) document.getElementById(`calendar-month-day-${day}`)?.focus();
+      });
+    };
+  };
+
   return <div className={styles.calendarScroller} role="region" aria-label={`Monatsansicht ${monthLabel}`} tabIndex={0}>
     <div className={styles.monthGrid}>
       {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((weekday) => <div className={styles.monthWeekday} aria-hidden="true" key={weekday}>{weekday}</div>)}
       {weeks.map((week) => <Fragment key={week[0]}>
         {week.map((day, dayIndex) => {
           const dayEvents = eventsOnCalendarDay(events, day);
-          const visibleEvents = dayEvents.slice(0, 3);
+          const visibleEvents = dayEvents.slice(0, visibleEventsPerDay);
           const additionalEvents = dayEvents.length - visibleEvents.length;
           return <section className={`${styles.monthDay}${dayIndex === 6 ? ` ${styles.monthDayEnd}` : ""}${day.slice(0, 7) !== month ? ` ${styles.outsideMonth}` : ""}${day === today ? ` ${styles.today}` : ""}`} key={day}>
             <h3>
-              <button type="button" onClick={() => onOpenWeek(day)} aria-current={day === today ? "date" : undefined} aria-label={`Woche für ${dayWithoutYearFormatter.format(date(day))} öffnen`}>{date(day).getUTCDate()}</button>
+              <button type="button" id={`calendar-month-day-${day}`} onClick={() => onOpenWeek(day)} aria-current={day === today ? "date" : undefined} aria-label={`Woche für ${dayWithoutYearFormatter.format(date(day))} öffnen`}>{date(day).getUTCDate()}</button>
             </h3>
-            <ul>{visibleEvents.map((event, index) => {
-              const key = `${day}-${event.uid}-${event.start}-${index}`;
+            <ul>{withKeys(visibleEvents).map(([event, eventKey]) => {
+              const key = `${day}-${eventKey}`;
               const expanded = selection?.key === key;
               const timeLabel = event.allDay ? "ganztägig" : timeFormatter.format(date(event.start));
               return <li key={key}><button
@@ -248,7 +340,7 @@ function MonthCalendar({ events, anchor, today, onOpenWeek }: {
                   if (expanded) setSelection(null);
                   else {
                     selectionTrigger.current = clickEvent.currentTarget;
-                    setSelection({ key, weekStart: week[0], event });
+                    setSelection({ key, day, weekStart: week[0] });
                   }
                 }}
               >
@@ -261,16 +353,16 @@ function MonthCalendar({ events, anchor, today, onOpenWeek }: {
             </button> : null}
           </section>;
         })}
-        {selection?.weekStart === week[0] ? <article className={styles.monthDetail} id="calendar-month-detail"
-          ref={selectionDetail} tabIndex={-1} aria-label={`Termindetails: ${selection.event.title}`}
+        {selection?.weekStart === week[0] && selectedEvent ? <article className={styles.monthDetail} id="calendar-month-detail"
+          ref={detailRef} tabIndex={-1} aria-label={`Termindetails: ${selectedEvent.title}`}
           onKeyDown={(event) => {
             if (event.key === "Escape") closeSelection();
           }}>
           <div className={styles.monthDetailCard}>
             <div>
-              <h3>{selection.event.title}</h3>
-              <time dateTime={selection.event.start}>{eventTime(selection.event)}</time>
-              <EventDetails event={selection.event} />
+              <h3>{selectedEvent.title}</h3>
+              <time dateTime={selectedEvent.start}>{eventTime(selectedEvent)}</time>
+              <EventDetails event={selectedEvent} />
             </div>
             <button type="button" onClick={closeSelection} aria-label="Termindetails schließen">×</button>
           </div>

@@ -5,6 +5,7 @@ import {
   runningAndNext,
   calendarDescriptionParts,
   calendarLocationParts,
+  calendarEventKeys,
   calendarEventPlacements,
   calendarEventsForView,
   calendarEventDateTimeOnDay,
@@ -155,6 +156,32 @@ describe("calendar view periods", () => {
   });
 });
 
+describe("calendarEventKeys", () => {
+  const event = (uid: string, start: string) => ({ uid, start, end: start, title: "", location: "", description: "", allDay: false, startsAt: "", endsAt: "" });
+
+  it("keys an entry by its UID and start, so an entry added before changes no key", () => {
+    const keys = calendarEventKeys([event("a", "2026-07-06T09:00:00.000Z"), event("b", "2026-07-06T10:00:00.000Z")]);
+    expect(keys).toEqual(["a@2026-07-06T09:00:00.000Z", "b@2026-07-06T10:00:00.000Z"]);
+    expect(calendarEventKeys([event("early", "2026-07-06T08:00:00.000Z"), event("b", "2026-07-06T10:00:00.000Z")])[1]).toBe(keys[1]);
+  });
+
+  /* Counted, the second of two entries without a UID would take the first one's key once it is gone, and details open
+     for the first would show the second. */
+  it("keys entries that UID and start do not tell apart by their content, and counts only exact copies", () => {
+    const start = "2026-07-06T09:00:00.000Z";
+    const a = { ...event("", start), title: "Hinweis A", location: "A100" };
+    const b = { ...event("", start), title: "Hinweis B", location: "B200" };
+    const [keyA, keyB, copyOfB] = calendarEventKeys([a, b, { ...b }]);
+    expect(new Set([keyA, keyB, copyOfB]).size).toBe(3);
+    expect(calendarEventKeys([b])[0]).toBe(keyB);
+    expect(copyOfB).toBe(`${keyB}#1`);
+    // Twins under one UID are told apart the same way.
+    const [first, second] = calendarEventKeys([{ ...a, uid: "x" }, { ...b, uid: "x" }]);
+    expect(first).not.toBe(second);
+    expect(calendarEventKeys([{ ...b, uid: "x" }])[0]).toBe("x@2026-07-06T09:00:00.000Z");
+  });
+});
+
 describe("calendarEventPlacements", () => {
   it("places overlapping events beside each other and starts a new cluster afterwards", () => {
     const events = parseCourseCalendar(calendar([
@@ -166,6 +193,23 @@ describe("calendarEventPlacements", () => {
     expect(calendarEventPlacements(events)).toEqual([
       { event: expect.objectContaining({ uid: "first" }), column: 0, columns: 2 },
       { event: expect.objectContaining({ uid: "parallel" }), column: 1, columns: 2 },
+      { event: expect.objectContaining({ uid: "later" }), column: 0, columns: 1 },
+    ]);
+  });
+
+  it("keeps back-to-back short events apart that are drawn taller than they last", () => {
+    const events = parseCourseCalendar(calendar([
+      "BEGIN:VEVENT", "UID:first", "SUMMARY:Erster", "DTSTART:20260706T090000", "DTEND:20260706T091000", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:second", "SUMMARY:Zweiter", "DTSTART:20260706T091000", "DTEND:20260706T092000", "END:VEVENT",
+      "BEGIN:VEVENT", "UID:later", "SUMMARY:Danach", "DTSTART:20260706T094000", "DTEND:20260706T100000", "END:VEVENT",
+    ].join("\r\n")));
+
+    expect(calendarEventPlacements(events)).toEqual([
+      expect.objectContaining({ column: 0, columns: 1 }), expect.objectContaining({ column: 0, columns: 1 }), expect.objectContaining({ column: 0, columns: 1 }),
+    ]);
+    expect(calendarEventPlacements(events, 24)).toEqual([
+      { event: expect.objectContaining({ uid: "first" }), column: 0, columns: 2 },
+      { event: expect.objectContaining({ uid: "second" }), column: 1, columns: 2 },
       { event: expect.objectContaining({ uid: "later" }), column: 0, columns: 1 },
     ]);
   });

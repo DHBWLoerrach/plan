@@ -347,6 +347,29 @@ export function calendarGroups(events: CalendarEvent[], anchor: string): Calenda
   return groups;
 }
 
+/**
+ * A key for each entry that stays its own while the feed changes around it: its UID and its start, in which the
+ * occurrences of a recurring entry differ, so an entry added before it changes no key — and leaves focus where it is.
+ * Where these do not tell an entry apart — it has no UID, or shares UID and start with another — its content does:
+ * counting such entries would hand one's key to the next when the first is gone, and the details open for it would
+ * show another entry. Only entries alike in every respect are counted, and taking one's place for the other changes
+ * nothing that shows.
+ */
+export function calendarEventKeys(events: CalendarEvent[]): string[] {
+  const shared = new Map<string, number>();
+  for (const event of events) shared.set(`${event.uid}@${event.start}`, (shared.get(`${event.uid}@${event.start}`) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return events.map((event) => {
+    const base = `${event.uid}@${event.start}`;
+    const key = event.uid && shared.get(base) === 1
+      ? base
+      : `${base}~${JSON.stringify([event.end, event.allDay, event.title, event.location, event.description])}`;
+    const count = seen.get(key) ?? 0;
+    seen.set(key, count + 1);
+    return count ? `${key}#${count}` : key;
+  });
+}
+
 /** The bounded event payload needed by the list view from one anchor day onward. */
 export function calendarEventsFrom(events: CalendarEvent[], anchor: string): CalendarEvent[] {
   return calendarGroups(events, anchor).flatMap((group) => group.events);
@@ -363,12 +386,16 @@ export function calendarEventsForView(events: CalendarEvent[], anchor: string, v
     : event.start.slice(0, 10) >= from && event.start.slice(0, 10) <= to).slice(0, 200);
 }
 
-/** Greedy column allocation for one day's timed events; all events in an overlap cluster share its column count. */
-export function calendarEventPlacements(events: CalendarEvent[]): CalendarEventPlacement[] {
+/**
+ * Greedy column allocation for one day's timed events; all events in an overlap cluster share its column count. An
+ * event takes up at least `minimumMinutes` of the grid, the least height an entry is drawn with, so an entry drawn
+ * taller than it lasts never covers the next one and takes its presses.
+ */
+export function calendarEventPlacements(events: CalendarEvent[], minimumMinutes = 0): CalendarEventPlacement[] {
   const result: CalendarEventPlacement[] = [];
   let cluster: Array<Omit<CalendarEventPlacement, "columns">> = [];
-  let clusterEnd = "";
-  let columnEnds: string[] = [];
+  let clusterEnd = -Infinity;
+  let columnEnds: number[] = [];
 
   const flush = () => {
     if (!cluster.length) return;
@@ -379,12 +406,14 @@ export function calendarEventPlacements(events: CalendarEvent[]): CalendarEventP
   };
 
   for (const event of events.toSorted((left, right) => left.start.localeCompare(right.start))) {
-    if (cluster.length && event.start >= clusterEnd) flush();
-    let column = columnEnds.findIndex((end) => end <= event.start);
+    const start = Date.parse(event.start);
+    const end = Math.max(Date.parse(event.end), start + minimumMinutes * 60_000);
+    if (cluster.length && start >= clusterEnd) flush();
+    let column = columnEnds.findIndex((columnEnd) => columnEnd <= start);
     if (column < 0) column = columnEnds.length;
-    columnEnds[column] = event.end;
+    columnEnds[column] = end;
     cluster.push({ event, column });
-    if (!clusterEnd || event.end > clusterEnd) clusterEnd = event.end;
+    clusterEnd = Math.max(clusterEnd, end);
   }
   flush();
   return result;

@@ -29,6 +29,7 @@ beforeAll(() => {
 afterEach(cleanup);
 
 const lecture: DayGridEntryDetails = {
+  id: "TIF24A-lecture",
   courseCode: "TIF24A",
   time: "13:00–16:15",
   dateTime: "2026-12-11T13:00",
@@ -36,7 +37,7 @@ const lecture: DayGridEntryDetails = {
   location: "A233 https://meet.example.invalid/room?pwd=secret",
   description: "Bitte Laptop mitbringen.\nAbgabe bis Freitag.",
 };
-const seminar: DayGridEntryDetails = { ...lecture, courseCode: "TIF24B", time: "09:00–12:15", title: "Virtualisierung", location: "", description: "" };
+const seminar: DayGridEntryDetails = { ...lecture, id: "TIF24B-seminar", courseCode: "TIF24B", time: "09:00–12:15", title: "Virtualisierung", location: "", description: "" };
 
 function grid() {
   const placement = { lane: 0, start: 0, end: 0.5, startsEarlier: false, endsLater: false };

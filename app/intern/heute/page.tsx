@@ -21,6 +21,7 @@ import { formatLongCalendarDay, relativeDayName, weekdayName } from "@/lib/domai
 import {
   calendarDescriptionParts,
   calendarEventDateTimeOnDay,
+  calendarEventKeys,
   calendarEventTimeOnDay,
   dayGridHoursFor,
   dayGridRow,
@@ -84,7 +85,8 @@ async function CourseDay(props: CourseDayProps) {
   const { day } = props;
   const { note, events } = await readCourseDay(props);
   if (!events) return note;
-  return <ol className="today-events">{events.map((event, index) => <li className="today-event" key={`${event.uid}-${event.start}-${index}`}>
+  const keys = calendarEventKeys(events);
+  return <ol className="today-events">{events.map((event, index) => <li className="today-event" key={keys[index]}>
     <time className="today-event__time" dateTime={calendarEventDateTimeOnDay(event, day)}><EventTimeText text={calendarEventTimeOnDay(event, day)} /></time>
     <div>
       <p className="today-event__title">{event.title}</p>
@@ -103,9 +105,10 @@ function CourseDayGrid({ courseCode, day, hours, read: { note, events } }: { cou
   read: { note?: React.ReactNode; events?: CalendarEvent[] } }) {
   if (!events) return note;
   const { entries, lanes } = dayGridRow(events, day, hours);
+  const keys = calendarEventKeys(entries.map(({ event }) => event));
   return <ol className="day-grid__lanes" style={{ "--day-grid-lanes": lanes, "--day-grid-hours": hours.to - hours.from } as React.CSSProperties}>
-    {entries.map(({ event, ...placement }, index) => <DayGridEntry key={`${event.uid}-${event.start}-${index}`} {...placement}
-      details={{ courseCode, time: calendarEventTimeOnDay(event, day), dateTime: calendarEventDateTimeOnDay(event, day), title: event.title,
+    {entries.map(({ event, ...placement }, index) => <DayGridEntry key={keys[index]} {...placement}
+      details={{ id: `${courseCode}-${keys[index]}`, courseCode, time: calendarEventTimeOnDay(event, day), dateTime: calendarEventDateTimeOnDay(event, day), title: event.title,
         location: event.location, description: event.description }} />)}
   </ol>;
 }

@@ -1189,7 +1189,7 @@ test("takes up a calendar period opened while an earlier request is still runnin
   await page.goto("/intern/kurse/e2e-course?kalender=woche");
   await page.getByRole("button", { name: "Erneut laden" }).click();
   await expect(page.getByRole("region", { name: "Wochenkalender" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: `Termin ${requested[0]}` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Termin ${requested[0]}` })).toBeVisible();
 
   // The next week, with its answer held back: from here on the calendar is loading and the week stays on screen.
   holdNext = true;

@@ -90,6 +90,22 @@ describe("CourseCalendar", () => {
     expect(markup).toContain("Listenansicht ab diesem Tag");
   });
 
+  it("sets a short entry on one line with time and title only, so neither gives way to room or description", () => {
+    const short: CalendarEvent = { ...events[0], uid: "short", title: "Sprechstunde", start: "2026-08-12T09:00:00.000Z", end: "2026-08-12T09:29:00.000Z",
+      startsAt: "2026-08-12T07:00:00.000Z", endsAt: "2026-08-12T07:29:00.000Z" };
+    const markup = renderToStaticMarkup(createElement(CourseCalendar, {
+      courseId: "course-1",
+      initialAnchor: "2026-08-10",
+      initialView: "week",
+      initialResult: { kind: "available", events: [...events, short] },
+    }));
+
+    // Time first, its end an element of its own that a narrow entry hides from sight but not from a screen reader;
+    // then the title, and nothing else — room and description are in the entry's details.
+    expect(markup).toMatch(/<article[^>]*data-short=""[^>]*><button[^>]*><time[^>]*>09:00<span>–09:29<\/span><\/time> <span class="[^"]*">Sprechstunde<\/span><\/button><\/article>/);
+    expect(markup).toMatch(/<article(?![^>]*data-short)[^>]*><button[^>]*><time[^>]*>09:00–12:15<\/time> <span class="[^"]*">Analysis<\/span><\/button><p/);
+  });
+
   it("renders a monthly grid with expandable event details", () => {
     const markup = renderToStaticMarkup(createElement(CourseCalendar, {
       courseId: "course-1",
